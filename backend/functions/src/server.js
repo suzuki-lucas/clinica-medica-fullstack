@@ -1,5 +1,11 @@
-// TODO: Importe o 'express' e outras dependências como 'cors'.
-// TODO: Importe o 'router' principal do seu arquivo de rotas.
+require('dotenv').config();
+require('./config/firebase');
+
+const express = require('express');
+const cors = require('cors');
+const { router } = require('./routes');
+const { notFoundMiddleware } = require('./middlewares/notFound');
+const { errorMiddleware } = require('./middlewares/error');
 
 /**
  * ======================================================================================
@@ -18,15 +24,9 @@
  */
 
 // 🎯 Objetivo 1: Criar e configurar o aplicativo Express.
-// TODO: Crie a instância do app Express. Ex: const app = express();
-
-// TODO: Configure o middleware 'cors' para permitir requisições de outras origens
-// (essencial para que seu front-end possa se comunicar com esta API).
-// Use 'app.use(cors())'.
-
-// TODO: Configure o middleware 'express.json()' para que o Express consiga
-// interpretar o corpo (body) de requisições que vêm em formato JSON.
-// Use 'app.use(express.json())'.
+const app = express();
+app.use(cors({ origin: process.env.CORS_ORIGIN }));
+app.use(express.json({ limit: '1mb' }));
 
 
 // 🎯 Objetivo 2: Rota de "Health Check".
@@ -38,17 +38,17 @@ app.get('/', (req, res) => {
 
 
 // 🎯 Objetivo 3: Registrar as rotas da aplicação.
-// Todas as nossas rotas de negócio (usuários, etc.) estão agrupadas no router principal.
-// TODO: Use 'app.use('/api', router)' para que todas as rotas fiquem prefixadas com '/api'.
-// Ex: '/users' se tornará '/api/users'.
+app.use('/api', router);
 
+app.use(notFoundMiddleware);
+app.use(errorMiddleware);
 
 // 🎯 Objetivo 4: Configurar a porta e iniciar o servidor.
 // O servidor precisa saber em qual porta "escutar". É uma boa prática permitir que
 // a porta seja configurada por uma variável de ambiente (process.env.PORT), com um
 // valor padrão (como 3000) caso ela não seja definida.
-// TODO: Defina uma constante 'PORT' com base em 'process.env.PORT' ou use 3000.
+const PORT = process.env.PORT || 3000;
 
-// TODO: Inicie o servidor usando 'app.listen()'. Dentro do callback, exiba uma
-// mensagem no console informando que o servidor está online e em qual porta.
-// Ex: console.log(`🚀 Servidor rodando na porta ${PORT}`);
+app.listen(PORT, () => {
+  console.log(`🚀 Servidor rodando na porta ${PORT}`);
+});
