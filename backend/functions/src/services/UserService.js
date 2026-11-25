@@ -1,81 +1,96 @@
-// TODO: Importe o UserRepository.
+const { auth } = require('../config/firebase');
+const { UserRepository } = require('../repositories/UserRepository');
+const { AppError } = require('../errors/AppError');
 
-/**
- * ======================================================================================
- * Camada de Serviço (Service)
- * ======================================================================================
- *
- * Propósito:
- * ----------
- * O Service é o "cérebro" da sua aplicação. Ele contém a LÓGICA DE NEGÓCIO.
- * Enquanto o Controller lida com HTTP e o Repository com o banco de dados, o Service
- * orquestra as operações e aplica as regras.
- *
- * Exemplos de regras de negócio:
- * - "Um usuário não pode ser criado se o e-mail já existir."
- * - "Para atualizar um perfil, o usuário precisa ter permissão."
- * - "Ao deletar um produto, também devemos remover suas avaliações associadas."
- *
- * O Service chama um ou mais métodos do Repository para executar as tarefas.
- */
+const ROLES = ['receptionist', 'doctor'];
+
 class UserService {
   constructor() {
-    // TODO: Crie uma instância da classe UserRepository.
-    this.userRepository = null; // Substitua null pela sua implementação
+    this.userRepository = new UserRepository();
   }
 
-  async create(data) {
-    // 🎯 Objetivo: Aplicar as regras de negócio para criar um novo usuário.
-    // TODO: Valide os dados recebidos. Verifique se 'data.id', 'data.name' e
-    // 'data.email' são obrigatórios. Se algum faltar, lance um erro.
+  validateName(name) {
+    const value = typeof name === 'string' ? name.trim() : '';
+    if (value.length < 2 || value.length > 120) {
+      throw new AppError(400, 'INVALID_NAME', 'Nome deve ter entre 2 e 120 caracteres');
+    }
+    return value;
+  }
 
-    // TODO: Chame o repositório para verificar se um usuário com este ID já existe.
-    // Use 'this.userRepository.findById(data.id)'. Se já existir, lance um erro
-    // para impedir a criação de duplicados.
+  // Usado pelo authMiddleware. Retorna null se o perfil não existir.
+  async findProfile(uid) {
+    return this.userRepository.findById(uid);
+  }
 
-    // Se todas as validações passarem, peça ao repositório para criar o usuário.
-    // TODO: Chame 'this.userRepository.create(data)' e retorne o resultado.
-    return null;
+  // Cria SOMENTE o perfil. A conta (email/senha) já existe no Firebase Auth.
+  async create({ id, name, role }) {
+    if (!id) {
+      throw new AppError(400, 'INVALID_ID', 'id (uid) é obrigatório');
+    }
+    const cleanName = this.validateName(name);
+    if (!ROLES.includes(role)) {
+      throw new AppError(400, 'INVALID_ROLE', `Role deve ser: ${ROLES.join(' ou ')}`);
+    }
+
+    let authUser;
+    try {
+      authUser = await auth.getUser(id);
+    } catch {
+      throw new AppError(404, 'AUTH_USER_NOT_FOUND', 'Conta não encontrada no Firebase Authentication');
+    }
+    if (!authUser.email) {
+      throw new AppError(400, 'INVALID_EMAIL', 'Conta do Firebase sem email');
+    }
+
+    try {
+      return await this.userRepository.create({
+        id: authUser.uid,
+        name: cleanName,
+        email: authUser.email.toLowerCase(),
+        role,
+      });
+    } catch (error) {
+      if (error.code === 6) { // ALREADY_EXISTS do Firestore
+        throw new AppError(409, 'USER_ALREADY_EXISTS', 'Já existe perfil para esta conta');
+      }
+      throw error;
+    }
   }
 
   async findAll() {
-    // Para esta operação, não há regras de negócio complexas, então apenas
-    // repassamos a chamada para o repositório.
-    // TODO: Chame o método 'findAll' do seu repositório e retorne o resultado.
-    return [];
+    return this.userRepository.findAll();
   }
 
   async findById(id) {
-    // 🎯 Objetivo: Encontrar um usuário e garantir que ele existe.
-    // TODO: Chame 'this.userRepository.findById(id)'.
-    // TODO: Verifique se o resultado é nulo (usuário não encontrado). Se for,
-    // lance um erro com a mensagem "Usuário não encontrado".
-    // Caso contrário, retorne o usuário encontrado.
-    return null;
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'Usuário não encontrado');
+    }
+    return user;
   }
 
-  async update(id, data) {
-    // 🎯 Objetivo: Aplicar regras de negócio para atualizar um usuário.
-    // TODO: Verifique se o objeto 'data' não está vazio. Se estiver, não há nada
-    // para atualizar, então lance um erro.
-
-    // TODO: Antes de atualizar, verifique se o usuário realmente existe.
-    // Reutilize o método 'this.userRepository.findById(id)'. Se não existir,
-    // o repositório lançará um erro ou retornará nulo (sua lógica decidirá).
-    
-    // Se o usuário existe e há dados para atualizar, chame o repositório.
-    // TODO: Chame 'this.userRepository.update(id, data)' e retorne o resultado.
-    return null;
+  // Whitelist: só "name" pode mudar. role, email, doctorId e datas não entram.
+  async update(id, data = {}) {
+    const keys = Object.keys(data);
+    if (keys.length !== 1 || keys[0] !== 'name') {
+      throw new AppError(400, 'INVALID_FIELDS', 'Apenas o campo name pode ser alterado');
+    }
+    const name = this.validateName(data.name);
+    await this.findById(id);
+    return this.userRepository.update(id, { name });
   }
 
-  async delete(id) {
-    // 🎯 Objetivo: Orquestrar a exclusão de um usuário.
-    // TODO: Verifique se o usuário existe antes de tentar deletá-lo.
-    // Você pode usar 'this.userRepository.findById(id)'.
-    
-    // Se o usuário existir, peça ao repositório para deletá-lo.
-    // TODO: Chame 'this.userRepository.delete(id)'. Este método não retorna nada.
+  // Remove só o perfil. A conta do Auth permanece (sem perfil, ela recebe 403).
+  async delete(id, loggedUserId) {
+    if (id === loggedUserId) {
+      throw new AppError(409, 'CANNOT_DELETE_SELF', 'Você não pode excluir o próprio perfil');
+    }
+    const user = await this.findById(id);
+    if (user.doctorId) {
+      throw new AppError(409, 'USER_LINKED_TO_DOCTOR', 'Usuário vinculado a um médico. Remova o vínculo antes');
+    }
+    await this.userRepository.delete(id);
   }
 }
 
-module.exports = { UserService };
+module.exports = { UserService, ROLES };

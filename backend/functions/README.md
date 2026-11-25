@@ -152,3 +152,18 @@ Após implementar o tema da sua equipe, você terá:
 ---
 
 **Lembre-se:** O backend é o coração da aplicação. Ele gerencia dados, aplica regras de negócio e garante a segurança. Cada linha de código aqui impacta diretamente a experiência do usuário no frontend!
+
+## Autenticação (Passo 3)
+
+- `GET /api/me`: perfil do usuário logado (qualquer role).
+- `GET|PATCH|DELETE /api/users`: apenas `receptionist`. PATCH altera só `name`.
+- Coleção `users`: `name`, `email`, `role` (`receptionist` | `doctor`), `doctorId`, `createdAt`, `updatedAt`.
+- No código, o usuário logado fica em `req.user` (`uid`, `email`, `name`, `role`, `doctorId`).
+- Padrão do projeto: classes com export nomeado (`{ UserService }`).
+
+### Como criar um usuário interno
+1. Firebase Console → Authentication → Add user (email e senha).
+2. Em `backend/functions`: `node scripts/createUser.js <email> "<Nome>" <receptionist|doctor>`
+
+### Para quem clonar o projeto
+`.env` e `credentials/serviceAccountKey.json` não vão para o Git. Cada pessoa cria os seus (veja `.env.example`).
