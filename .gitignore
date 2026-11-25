@@ -1,2 +1,6 @@
 
 .agents
+.env
+node_modules/
+serviceAccountKey.json
+credentials/

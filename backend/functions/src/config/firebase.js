@@ -26,9 +26,11 @@ require('dotenv').config();
 // O Firebase Admin SDK precisa de um "arquivo-chave" (JSON) para se autenticar com
 // segurança em nome do seu servidor. A variável de ambiente
 // 'GOOGLE_APPLICATION_CREDENTIALS' informa ao SDK onde encontrar esse arquivo.
-// TODO: Verifique se a variável de ambiente 'process.env.GOOGLE_APPLICATION_CREDENTIALS'
-// existe. Se não existir, dispare um erro para parar a aplicação, pois ela não
-// funcionará corretamente sem isso.
+if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+  throw new Error(
+    'Variável de ambiente GOOGLE_APPLICATION_CREDENTIALS não definida. Verifique o arquivo .env'
+  );
+}
 
 
 // 🎯 Objetivo 2: Inicializar o SDK, mas apenas se ele ainda não foi inicializado.
@@ -38,8 +40,7 @@ require('dotenv').config();
 // inicialização só aconteça na primeira vez.
 if (!admin.apps.length) {
   try {
-    // TODO: Chame a função 'admin.initializeApp()' para conectar ao Firebase.
-    // Ela usará automaticamente as credenciais da variável de ambiente.
+    admin.initializeApp();
     
     console.log('🔥 Firebase inicializado com sucesso!');
   } catch (error) {
@@ -52,8 +53,7 @@ if (!admin.apps.length) {
 // Uma vez inicializado, podemos obter acesso a diferentes serviços do Firebase.
 // TODO: Crie uma constante 'db' para a instância do Firestore, usando getFirestore().
 // TODO: Crie uma constante 'auth' para a instância do Authentication, usando admin.auth().
-const db = null;   // Substitua null pela sua implementação
-const auth = null; // Substitua null pela sua implementação
+const db = getFirestore();
+const auth = admin.auth();
 
-
-// TODO: Exporte os objetos 'db' e 'auth' para serem usados em outras partes do app.
+module.exports = { db, auth };
