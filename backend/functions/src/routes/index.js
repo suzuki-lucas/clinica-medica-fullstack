@@ -1,6 +1,7 @@
 const { UserController } = require('../controllers/UserController');
 const { authMiddleware } = require('../middlewares/auth');
 const { usersRouter } = require('./users');
+const { specialtiesRouter } = require('./specialties');
 
 const { Router } = require('express');
 // TODO: Importe o 'usersRouter' do arquivo de rotas de usuários.
@@ -13,6 +14,7 @@ const userController = new UserController();
 
 router.get('/me', authMiddleware, userController.me.bind(userController));
 router.use('/users', usersRouter);
+router.use('/specialties', authMiddleware, specialtiesRouter);
 /**
  * ======================================================================================
  * Roteador Principal (Main Router)
