@@ -1,5 +1,5 @@
-// TODO: Importe initializeApp do 'firebase/app'.
-// TODO: Importe getAuth do 'firebase/auth'.
+import { initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
 
 /**
  * ======================================================================================
@@ -23,19 +23,16 @@
  * - Authentication: Para login/logout de usuários
  */
 
-// 🎯 Objetivo 1: Configurar as credenciais do Firebase
-// TODO: Crie um objeto firebaseConfig com as seguintes propriedades:
-// - apiKey: import.meta.env.VITE_FIREBASE_API_KEY
-// - authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN  
-// - projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID
-// - storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET
-// - messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID
-// - appId: import.meta.env.VITE_FIREBASE_APP_ID
 
-// 🎯 Objetivo 2: Inicializar o Firebase
-// TODO: Use initializeApp(firebaseConfig) para inicializar o Firebase.
-// Armazene o resultado em uma constante chamada 'app'.
+const firebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+};
 
-// 🎯 Objetivo 3: Configurar a autenticação
-// TODO: Use getAuth(app) para obter a instância de autenticação.
-// Exporte essa instância como 'auth' para ser usada em outros arquivos.
+const app = initializeApp(firebaseConfig);
+
+export const auth = getAuth(app);

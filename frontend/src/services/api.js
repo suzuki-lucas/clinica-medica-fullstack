@@ -1,6 +1,6 @@
-// TODO: Importe o axios.
-// TODO: Importe signOut do 'firebase/auth'.
-// TODO: Importe a instância 'auth' do arquivo firebase.js.
+import axios from 'axios';
+import { signOut } from 'firebase/auth';
+import { auth } from './firebase';
 
 /**
  * ======================================================================================
@@ -24,27 +24,34 @@
  * ou após receber respostas, permitindo modificar ou tratar os dados.
  */
 
-// 🎯 Objetivo 1: Criar instância do Axios
-// TODO: Use axios.create() para criar uma instância personalizada da API.
-// Configure as seguintes opções:
-// - baseURL: import.meta.env.VITE_API_URL ou 'http://localhost:3001/api' como padrão
-// - headers: { 'Content-Type': 'application/json' }
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api',
+  headers: { 'Content-Type': 'application/json' },
+});
 
-// 🎯 Objetivo 2: Configurar interceptor de requisição
-// TODO: Use api.interceptors.request.use() para adicionar token automaticamente.
-// A função deve:
-// 1. Obter o usuário atual: auth.currentUser
-// 2. Se houver usuário, obter o token: await user.getIdToken(true)
-// 3. Adicionar o token no header: config.headers.authorization = `Bearer ${token}`
-// 4. Retornar config
-// 5. Tratar erros retornando Promise.reject(error)
+api.interceptors.request.use(
+  async (config) => {
+    const user = auth.currentUser;
+    if (user) {
+      // sem o "true": o Firebase só renova o token quando ele está perto de vencer
+      const token = await user.getIdToken();
+      config.headers.authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-// 🎯 Objetivo 3: Configurar interceptor de resposta
-// TODO: Use api.interceptors.response.use() para tratar erros de autenticação.
-// A função deve:
-// 1. Em caso de sucesso, retornar a response
-// 2. Em caso de erro 401 ou 403, chamar signOut(auth) para deslogar
-// 3. Retornar Promise.reject(error)
+// se a API disser que o token não vale (401), desloga
+// (o 403 não desloga, porque pode ser só falta de permissão naquele recurso)
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (error.response?.status === 401) {
+      await signOut(auth);
+    }
+    return Promise.reject(error);
+  }
+);
 
-// 🎯 Objetivo 4: Exportar a instância
-// TODO: Exporte a instância configurada como padrão.
+export default api;

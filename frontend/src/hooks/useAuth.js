@@ -1,5 +1,5 @@
-// TODO: Importe useContext do React.
-// TODO: Importe o AuthContext.
+import { useContext } from 'react';
+import { AuthContext } from '../contexts/AuthContext';
 
 /**
  * ======================================================================================
@@ -22,15 +22,12 @@
 
 // TODO: Crie e exporte a função useAuth.
 export function useAuth() {
-  // 🎯 Objetivo 1: Acessar o contexto
-  // TODO: Use useContext(AuthContext) para acessar os dados do contexto.
-  // Armazene o resultado em uma variável chamada 'context'.
+  const context = useContext(AuthContext);
 
-  // 🎯 Objetivo 2: Validar o uso correto
-  // TODO: Verifique se o context existe (!context).
-  // Se não existir, lance um erro com a mensagem:
-  // 'useAuth deve ser usado dentro de um AuthProvider'
+  // o contexto começa como {}, então só checar !context nunca falharia
+  if (!context || !context.signIn) {
+    throw new Error('useAuth deve ser usado dentro de um AuthProvider');
+  }
 
-  // 🎯 Objetivo 3: Retornar os dados
-  // TODO: Retorne o context para que o componente possa usar os dados de auth.
+  return context;
 }

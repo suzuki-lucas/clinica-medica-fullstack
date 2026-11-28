@@ -1,8 +1,12 @@
-// TODO: Importe useState, useCallback e useEffect do React.
-// TODO: Importe as funções de autenticação do Firebase.
-// TODO: Importe a instância 'auth' do arquivo de configuração do Firebase.
-// TODO: Importe o 'api' para fazer requisições HTTP.
-// TODO: Importe o AuthContext.
+import { useState, useCallback, useEffect } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
+import { auth } from '../services/firebase';
+import api from '../services/api';
+import { AuthContext } from './AuthContext';
 
 /**
  * ======================================================================================
@@ -28,26 +32,73 @@
  * - loading: true enquanto verifica se há usuário logado
  */
 
-// TODO: Crie e exporte a função AuthProvider que recebe { children } como parâmetro.
-// Um provider é um componente que "fornece" dados para seus componentes filhos;
-// Lembre-se que children são os componentes filhos que este provider irá envolver.
+// traduz os erros pra mensagens que o usuário entende
+function friendlyError(err) {
+  if (err.response?.status === 403) {
+    return 'Sua conta não tem perfil no sistema. Fale com o administrador.';
+  }
+  if (err.response) {
+    return 'Não foi possível carregar seu perfil. Tente de novo.';
+  }
+  const invalid = [
+    'auth/invalid-credential',
+    'auth/wrong-password',
+    'auth/user-not-found',
+    'auth/invalid-email',
+  ];
+  if (invalid.includes(err.code)) return 'E-mail ou senha incorretos.';
+  if (err.code === 'auth/too-many-requests') {
+    return 'Muitas tentativas. Espere um pouco e tente de novo.';
+  }
+  return 'Não foi possível entrar. Confira sua conexão e tente de novo.';
+}
+
+// busca o perfil (nome, role) na API
+async function loadProfile() {
+  const response = await api.get('/me');
+  return response.data.data ?? response.data;
+}
+
 export function AuthProvider({ children }) {
   // 🎯 Objetivo 1: Configurar os estados
-  // TODO: Crie um estado 'user' iniciando com null usando useState.
-  // TODO: Crie um estado 'loading' iniciando com true usando useState.
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   // 🎯 Objetivo 2: Escutar mudanças na autenticação
-  // TODO: Use useEffect para configurar o listener do Firebase.
-  // Use onAuthStateChanged(auth, (currentUser) => {}) para escutar mudanças.
-  // Dentro do callback: atualize o user com currentUser e loading para false.
-  // Retorne a função de cleanup: () => unsubscribe()
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (!currentUser) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const profile = await loadProfile();
+        setUser({ uid: currentUser.uid, email: currentUser.email, ...profile });
+      } catch (err) {
+        // logou no Firebase mas não tem perfil válido: não deixa entrar
+        await firebaseSignOut(auth);
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
 
   // 🎯 Objetivo 3: Implementar função de login
-  // TODO: Crie uma função signIn usando useCallback.
-  // Parâmetros: { email, password }
-  // Use signInWithEmailAndPassword(auth, email, password)
-  // Em caso de sucesso, atualize o estado user
-  // Em caso de erro, lance uma mensagem de erro amigável
+  const signIn = useCallback(async ({ email, password }) => {
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      const profile = await loadProfile();
+      setUser({ uid: credential.user.uid, email: credential.user.email, ...profile });
+    } catch (err) {
+      await firebaseSignOut(auth);
+      throw new Error(friendlyError(err));
+    }
+  }, []);
 
   // 🎯 Objetivo 4: Implementar função de registro
   // TODO: Crie uma função signUp usando useCallback.
@@ -57,11 +108,15 @@ export function AuthProvider({ children }) {
   // Atualize o estado user com os dados do Firebase
 
   // 🎯 Objetivo 5: Implementar função de logout
-  // TODO: Crie uma função signOut usando useCallback.
-  // Use firebaseSignOut(auth) para deslogar do Firebase
+  const signOut = useCallback(async () => {
+    await firebaseSignOut(auth);
+    setUser(null);
+  }, []);
 
   // 🎯 Objetivo 6: Retornar o Provider
-  // TODO: Retorne o AuthContext.Provider com:
-  // - value contendo: { user, loading, signIn, signUp, signOut }
-  // - Renderize {children} apenas quando loading for false: {!loading && children}
+  return (
+    <AuthContext.Provider value={{ user, loading, signIn, signOut }}>
+      {!loading && children}
+    </AuthContext.Provider>
+  );
 }

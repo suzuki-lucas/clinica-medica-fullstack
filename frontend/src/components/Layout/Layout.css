@@ -1,0 +1,83 @@
+.layout {
+  display: flex;
+  min-height: 100vh;
+  font-family: 'Montserrat', sans-serif;
+  background: #fff;
+}
+
+.sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  background: #005a8d;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  padding: 32px 20px;
+  box-sizing: border-box;
+}
+
+.sidebar-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin-bottom: 32px;
+}
+
+.menu-item {
+  display: block;
+  padding: 12px 14px;
+  font-size: 16px;
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.menu-item.active {
+  background: #fff;
+  color: #005a8d;
+  font-weight: 600;
+  border-radius: 4px;
+  border-bottom-color: transparent;
+}
+
+.menu-item.disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding-top: 24px;
+  text-align: center;
+}
+
+.logout-button {
+  background: transparent;
+  color: #fff;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  padding: 8px 40px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.content {
+  flex: 1;
+  padding: 24px;
+  min-width: 0;
+}
+
+/* celular: a barra azul vai pro topo */
+@media (max-width: 700px) {
+  .layout {
+    flex-direction: column;
+  }
+  .sidebar {
+    width: auto;
+  }
+  .sidebar-footer {
+    margin-top: 16px;
+  }
+}
