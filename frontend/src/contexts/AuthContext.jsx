@@ -1,4 +1,4 @@
-// TODO: Importe o createContext do React.
+import { createContext } from 'react';
 
 /**
  * ======================================================================================
@@ -22,7 +22,4 @@
  * 3. Consumimos os valores em qualquer componente filho
  */
 
-// 🎯 Objetivo: Criar o contexto de autenticação
-// TODO: Use createContext() para criar e exportar o AuthContext.
-// Passe um objeto vazio {} como valor inicial.
-// Ex: export const AuthContext = createContext({});
+export const AuthContext = createContext({});
