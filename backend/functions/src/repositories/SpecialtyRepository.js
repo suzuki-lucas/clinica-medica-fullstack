@@ -24,8 +24,32 @@ class SpecialtyRepository {
     this.doctors = db.collection('doctors');
   }
 
+  //Adicionar leitura em lote (findByIds)
   async findById(id) {
     return toSpecialty(await this.collection.doc(id).get());
+  }
+
+    async findByIds(ids) {
+    const uniqueIds = [...new Set(ids)].filter(Boolean);
+    if (uniqueIds.length === 0) {
+      return new Map();
+    }
+
+    const refs = uniqueIds.map((id) => this.collection.doc(id));
+    const snapshots = await db.getAll(...refs);
+    const map = new Map();
+
+    for (const doc of snapshots) {
+      if (doc.exists) {
+        const data = doc.data();
+        map.set(doc.id, {
+          id: doc.id,
+          name: data.name,
+        });
+      }
+    }
+
+    return map;
   }
 
     // Passo 6 — Listagem ordenada com filtro por prefixo e limite
