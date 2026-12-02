@@ -1,0 +1,138 @@
+.dash h2 {
+  margin: 0;
+  font-size: 24px;
+  color: #005a8d;
+}
+
+.dash-sub {
+  margin: 4px 0 24px;
+  color: #4b5563;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+
+.dash-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  background: #f0f9ff;
+  border: 1px solid #bcd6e6;
+  border-top: 4px solid #005a8d;
+  border-radius: 8px;
+  padding: 16px 18px;
+}
+
+.stat-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: #005a8d;
+  line-height: 1.1;
+}
+
+.stat-label {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 24px;
+}
+
+.dash-box {
+  border: 1px solid #bcd6e6;
+  border-radius: 8px;
+  padding: 18px;
+  background: #fff;
+}
+
+.dash-box h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  color: #005a8d;
+}
+
+.appt-item {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid #e5eef4;
+}
+
+.appt-item:last-child {
+  border-bottom: none;
+}
+
+.appt-time {
+  min-width: 64px;
+  padding: 6px 8px;
+  text-align: center;
+  background: #005a8d;
+  color: #fff;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.appt-time small {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+.appt-patient {
+  font-weight: 600;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+.appt-doctor {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.dash-empty,
+.dash-loading {
+  color: #6b7280;
+  font-size: 14px;
+  margin: 0;
+}
+
+.dash-error {
+  background: #fdecea;
+  color: #b00020;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.shortcut {
+  display: block;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #005a8d;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.shortcut:hover {
+  background: #004a75;
+}
+
+@media (max-width: 800px) {
+  .dash-grid {
+    grid-template-columns: 1fr;
+  }
+}
