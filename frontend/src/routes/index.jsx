@@ -4,6 +4,9 @@ import Dashboard from '../pages/Dashboard';
 import Appointments from '../pages/Appointments';
 import Layout from '../components/Layout';
 import { useAuth } from '../hooks/useAuth';
+import SpecialtiesPage from '../pages/Specialties';
+import PatientsPage from '../pages/Patients';
+import DoctorsPage from '../pages/Doctors';
 
 /**
  * ======================================================================================
@@ -59,6 +62,34 @@ export default function AppRoutes() {
           </PrivateRoute>
         }
       />
+      
+      <Route
+        path="/specialties"
+        element={
+          <PrivateRoute>
+            <SpecialtiesPage />
+          </PrivateRoute>
+        }
+      />
+
+      <Route
+        path="/patients"
+        element={
+          <PrivateRoute>
+            <PatientsPage />
+          </PrivateRoute>
+        }
+      />
+
+      <Route
+        path="/doctors"
+        element={
+          <PrivateRoute>
+            <DoctorsPage />
+          </PrivateRoute>
+        }
+      />
+
       {/* as rotas de pacientes, médicos etc. entram nos próximos passos */}
       <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
       <Route path="*" element={<Navigate to="/" />} />
