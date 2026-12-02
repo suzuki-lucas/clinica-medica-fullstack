@@ -1,5 +1,12 @@
-import { Link } from 'react-router-dom'; // TODO: adicionado depois que as telas forem implementadas
+import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
+import { listAppointments } from '../../services/appointmentService';
+import { patientService } from '../../services/patientService';
+import { doctorService } from '../../services/doctorService';
+import { specialtyService } from '../../services/specialtyService';
+import './Dashboard.css';
+
 
 /**
  * ======================================================================================
@@ -21,63 +28,161 @@ import { useAuth } from '../../hooks/useAuth';
  * Nota: Este é apenas o ponto de partida - desenvolva conforme seu tema!
  */
 
+const ROLES = { receptionist: 'Recepcionista', doctor: 'Médico' };
+
 const SHORTCUTS = [
-  { label: 'Pacientes', to: '/patients', ready: true },
-  { label: 'Médicos', to: '/doctors', ready: true },
-  { label: 'Especialidades', to: '/specialties', ready: true },
-  { label: 'Consultas', to: '/appointments', ready: true },
+  { label: 'Agendar / ver consultas', to: '/appointments' },
+  { label: 'Pacientes', to: '/patients' },
+  { label: 'Médicos', to: '/doctors' },
+  { label: 'Especialidades', to: '/specialties' },
 ];
 
-// TODO: Crie e exporte como padrão a função Dashboard.
+function todayInClinic() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+}
+
+function patientName(a) {
+  return a.patient?.name ?? a.patientName ?? 'Paciente';
+}
+function doctorName(a) {
+  return a.doctor?.name ?? a.doctorName ?? 'Médico';
+}
+
+function shortDate(date) {
+  const [, month, day] = String(date).split('-');
+  return `${day}/${month}`;
+}
+
+function showCount(result) {
+  if (!result) return '-';
+  return result.count >= 100 ? '100+' : String(result.count);
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({});
+  const [upcoming, setUpcoming] = useState([]);
+  const [todayCount, setTodayCount] = useState(0);
+  const [error, setError] = useState('');
+
+  const isDoctor = user.role === 'doctor';
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      const today = todayInClinic();
+
+      // médico só vê as consultas dele; recepcionista vê todas
+      const filters = { limit: 100 };
+      if (isDoctor && user.doctorId) filters.doctorId = user.doctorId;
+
+      // allSettled: se uma chamada falhar, as outras ainda aparecem
+      const [appts, patients, doctors, specialties] = await Promise.allSettled([
+        listAppointments(filters),
+        patientService.list({ limit: 100 }),
+        doctorService.list({ limit: 100 }),
+        specialtyService.list({ limit: 100 }),
+      ]);
+
+      if (!active) return;
+
+      if (appts.status === 'fulfilled') {
+        const weekLimit = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+          .toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+        const future = appts.value.items
+          .filter((a) => a.status === 'scheduled' && a.date >= today && a.date <= weekLimit)
+          .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+
+        setTodayCount(future.filter((a) => a.date === today).length);
+        setUpcoming(future.slice(0, 6));
+      } else {
+        setError('Não foi possível carregar as consultas.');
+      }
+
+      setStats({
+        patients: patients.status === 'fulfilled' ? patients.value : null,
+        doctors: doctors.status === 'fulfilled' ? doctors.value : null,
+        specialties: specialties.status === 'fulfilled' ? specialties.value : null,
+      });
+      setLoading(false);
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [isDoctor, user.doctorId]);
+
+   const dateText = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'America/Sao_Paulo',
+  });
 
   return (
-    <div>
-      <h2 style={{ margin: 0, fontSize: 20, color: '#005a8d', fontWeight: 700 }}>
-        Olá, {user.name}!
-      </h2>
-
-      <p style={{ marginTop: 8, color: '#4b5563', fontSize: 14 }}>
-        Selecione um cadastro para começar:
+    <div className="dash">
+      <h2>Olá, {user.name}!</h2>
+      <p className="dash-sub">
+        {dateText} · {ROLES[user.role] || user.role}
       </p>
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16 }}>
-        {SHORTCUTS.map((item) =>
-          item.ready ? (
-            <Link
-              key={item.to}
-              to={item.to}
-              style={{
-                padding: '12px 20px',
-                background: '#005a8d',
-                color: '#ffffff',
-                borderRadius: 6,
-                textDecoration: 'none',
-                fontWeight: 600,
-                fontSize: 14,
-              }}
-            >
+      {error && <div className="dash-error">{error}</div>}
+
+      <div className="dash-stats">
+        <div className="stat-card">
+          <div className="stat-number">{loading ? '...' : todayCount}</div>
+          <div className="stat-label">{isDoctor ? 'Suas consultas hoje' : 'Consultas hoje'}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-number">{loading ? '...' : showCount(stats.patients)}</div>
+          <div className="stat-label">Pacientes</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-number">{loading ? '...' : showCount(stats.doctors)}</div>
+          <div className="stat-label">Médicos</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-number">{loading ? '...' : showCount(stats.specialties)}</div>
+          <div className="stat-label">Especialidades</div>
+        </div>
+      </div>
+
+      <div className="dash-grid">
+        <section className="dash-box">
+          <h3>{isDoctor ? 'Suas próximas consultas' : 'Próximas consultas'}</h3>
+
+          {loading && <p className="dash-loading">Carregando...</p>}
+
+          {!loading && upcoming.length === 0 && (
+            <p className="dash-empty">Nenhuma consulta agendada por enquanto.</p>
+          )}
+
+          {upcoming.map((a) => (
+            <div className="appt-item" key={a.id}>
+              <div className="appt-time">
+                {a.time}
+                <small>{shortDate(a.date)}</small>
+              </div>
+              <div>
+                <div className="appt-patient">{patientName(a)}</div>
+                <div className="appt-doctor">Dr(a). {doctorName(a)}</div>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <section className="dash-box">
+          <h3>Acesso rápido</h3>
+          {SHORTCUTS.map((item) => (
+            <Link key={item.to} to={item.to} className="shortcut">
               {item.label}
             </Link>
-          ) : (
-            <span
-              key={item.to}
-              title="Em breve"
-              style={{
-                padding: '12px 20px',
-                background: '#e5e7eb',
-                color: '#6b7280',
-                borderRadius: 6,
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: 'not-allowed',
-              }}
-            >
-              {item.label} (em breve)
-            </span>
-          )
-        )}
+          ))}
+        </section>
       </div>
     </div>
   );
