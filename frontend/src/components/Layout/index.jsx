@@ -6,10 +6,10 @@ import './Layout.css';
 // as telas de cadastro entram nos próximos passos, por enquanto só o início funciona
 const MENU = [
   { label: 'Início', to: '/dashboard', ready: true },
-  { label: 'Pacientes', to: '/patients', ready: true },
-  { label: 'Médicos', to: '/doctors', ready: true },
-  { label: 'Especialidades', to: '/specialties', ready: true },
-  { label: 'Consultas', to: '/appointments', ready: false },
+  { label: 'Pacientes', to: '/patients', ready: false },
+  { label: 'Médicos', to: '/doctors', ready: false },
+  { label: 'Especialidades', to: '/specialties', ready: false },
+  { label: 'Consultas', to: '/appointments', ready: true },
 ];
 
 export default function Layout({ children }) {

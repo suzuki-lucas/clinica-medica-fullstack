@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'; // TODO: adicionado depois que as telas forem implementadas
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 
 /**
@@ -21,16 +21,28 @@ import { useAuth } from '../../hooks/useAuth';
  * Nota: Este é apenas o ponto de partida - desenvolva conforme seu tema!
  */
 
+// ready: false = tela ainda não existe (vira link quando o passo dela for entregue)
 const SHORTCUTS = [
-  { label: 'Pacientes', to: '/patients', ready: true },
-  { label: 'Médicos', to: '/doctors', ready: true },
-  { label: 'Especialidades', to: '/specialties', ready: true },
-  { label: 'Consultas', to: '/appointments', ready: false },
+  { label: 'Pacientes', to: '/patients', ready: false },
+  { label: 'Médicos', to: '/doctors', ready: false },
+  { label: 'Especialidades', to: '/specialties', ready: false },
+  { label: 'Consultas', to: '/appointments', ready: true },
 ];
 
 // TODO: Crie e exporte como padrão a função Dashboard.
 export default function Dashboard() {
   const { user } = useAuth();
+
+  const cardStyle = {
+    display: 'block',
+    padding: '18px 16px',
+    border: '1px solid #bcd6e6',
+    borderRadius: 10,
+    background: '#f0f9ff',
+    color: '#005a8d',
+    fontWeight: 600,
+    textDecoration: 'none',
+  };
 
   return (
     <div>
@@ -38,43 +50,23 @@ export default function Dashboard() {
         Olá, {user.name}!
       </h2>
 
-      <p style={{ marginTop: 8, color: '#4b5563', fontSize: 14 }}>
-        Selecione um cadastro para começar:
-      </p>
-
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 16 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+          gap: 12,
+          marginTop: 20,
+          maxWidth: 800,
+        }}
+      >
         {SHORTCUTS.map((item) =>
           item.ready ? (
-            <Link
-              key={item.to}
-              to={item.to}
-              style={{
-                padding: '12px 20px',
-                background: '#005a8d',
-                color: '#ffffff',
-                borderRadius: 6,
-                textDecoration: 'none',
-                fontWeight: 600,
-                fontSize: 14,
-              }}
-            >
+            <Link key={item.to} to={item.to} style={cardStyle}>
               {item.label}
             </Link>
           ) : (
-            <span
-              key={item.to}
-              title="Em breve"
-              style={{
-                padding: '12px 20px',
-                background: '#e5e7eb',
-                color: '#6b7280',
-                borderRadius: 6,
-                fontWeight: 600,
-                fontSize: 14,
-                cursor: 'not-allowed',
-              }}
-            >
-              {item.label} (em breve)
+            <span key={item.to} style={{ ...cardStyle, opacity: 0.55 }} title="Em breve">
+              {item.label}
             </span>
           )
         )}
