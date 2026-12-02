@@ -5,6 +5,7 @@ const { usersRouter } = require('./users');
 const { specialtiesRouter } = require('./specialties');
 const { patientsRouter } = require('./patients');
 const { doctorsRouter } = require('./doctors');
+const { appointmentsRouter } = require('./appointments');
 
 const { Router } = require('express');
 // TODO: Importe o 'usersRouter' do arquivo de rotas de usuários.
@@ -20,7 +21,7 @@ router.use('/users', usersRouter);
 router.use('/specialties', authMiddleware, specialtiesRouter);
 router.use('/patients', authMiddleware, patientsRouter);
 router.use('/doctors', authMiddleware, authorize('receptionist', 'doctor'), doctorsRouter);
-
+router.use('/appointments', authMiddleware, authorize('receptionist', 'doctor'), appointmentsRouter);
 /**
  * ======================================================================================
  * Roteador Principal (Main Router)
