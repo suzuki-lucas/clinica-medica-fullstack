@@ -1,5 +1,6 @@
 import LookupSelect from './LookupSelect';
 import { STATUS_LABELS } from './appointmentUtils';
+import DateInput from '../shared/DateInput';
 
 export default function AppointmentFilters({
   value,
@@ -26,23 +27,20 @@ export default function AppointmentFilters({
       <div className="filters-grid">
         <div className="field">
           <label htmlFor="filter-from">De</label>
-          <input
+              <DateInput
             id="filter-from"
-            type="date"
             value={value.from}
-            onChange={(e) => setField('from', e.target.value)}
+            onChange={(v) => setField('from', v)}
             className={periodInvalid ? 'invalid' : ''}
           />
         </div>
 
         <div className="field">
           <label htmlFor="filter-to">Até</label>
-          <input
+              <DateInput
             id="filter-to"
-            type="date"
             value={value.to}
-            min={value.from || undefined}
-            onChange={(e) => setField('to', e.target.value)}
+            onChange={(v) => setField('to', v)}
             className={periodInvalid ? 'invalid' : ''}
           />
         </div>

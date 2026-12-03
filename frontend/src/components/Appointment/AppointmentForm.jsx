@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import LookupSelect from './LookupSelect';
 import { NOTES_MAX_LENGTH, describeError, nowInClinic } from './appointmentUtils';
+import DateInput from '../shared/DateInput';
+import TimeInput from '../shared/TimeInput';
 
 const EMPTY = { patientId: '', doctorId: '', date: '', time: '', notes: '' };
 
@@ -14,7 +16,7 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
   const [submitting, setSubmitting] = useState(false);
   const [lookupKey, setLookupKey] = useState(0);
 
-  const today = nowInClinic().date;
+  
 
   function setField(name, value) {
     setValues((current) => ({ ...current, [name]: value }));
@@ -131,12 +133,10 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
       <div className="form-row">
         <div className="field">
           <label htmlFor="appointment-date">Data *</label>
-          <input
+              <DateInput
             id="appointment-date"
-            type="date"
-            min={today}
             value={values.date}
-            onChange={(e) => setField('date', e.target.value)}
+            onChange={(v) => setField('date', v)}
             disabled={submitting}
             className={errors.date || conflict ? 'invalid' : ''}
             aria-invalid={Boolean(errors.date || conflict)}
@@ -150,11 +150,10 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
 
         <div className="field">
           <label htmlFor="appointment-time">Hora *</label>
-          <input
+              <TimeInput
             id="appointment-time"
-            type="time"
             value={values.time}
-            onChange={(e) => setField('time', e.target.value)}
+            onChange={(v) => setField('time', v)}
             disabled={submitting}
             className={errors.time || conflict ? 'invalid' : ''}
             aria-invalid={Boolean(errors.time || conflict)}

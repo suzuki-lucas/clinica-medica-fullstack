@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FeedbackBanner } from '../shared/FeedbackBanner';
 import { onlyDigits } from '../../utils/formatters';
-
+import DateInput from '../shared/DateInput';
 const INITIAL_FORM = {
   name: '',
   cpf: '',
@@ -104,12 +104,10 @@ export function PatientForm({ onSubmit, submitting, error, onClearError }) {
 
         <div className="crud-field">
           <label htmlFor="patient-birthDate">Data de Nascimento *</label>
-          <input
+              <DateInput
             id="patient-birthDate"
-            name="birthDate"
-            type="date"
             value={form.birthDate}
-            onChange={handleChange}
+            onChange={(v) => setForm((prev) => ({ ...prev, birthDate: v }))}
             disabled={submitting}
             required
           />
