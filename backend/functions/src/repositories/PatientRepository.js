@@ -1,7 +1,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { db } = require('../config/firebase');
 const { AppError } = require('../errors/AppError');
-
+const { matchesNameSearch } = require('../utils/nameSearch');
 // converte o documento do Firestore no objeto que a API devolve
 function toPatient(doc) {
   if (!doc.exists) return null;
@@ -35,15 +35,20 @@ class PatientRepository {
   }
 
   // lista ordenada por nome, com filtro por prefixo do nome
+    // lista ordenada por nome; a busca acha qualquer parte do nome (nome, sobrenome...)
   async findAll({ namePrefix, limit }) {
-    let query = this.collection.orderBy('normalizedName', 'asc');
+    const query = this.collection.orderBy('normalizedName', 'asc');
 
-    if (namePrefix) {
-      query = query.startAt(namePrefix).endAt(`${namePrefix}\uf8ff`);
+    if (!namePrefix) {
+      const snapshot = await query.limit(limit).get();
+      return snapshot.docs.map(toPatient);
     }
 
-    const snapshot = await query.limit(limit).get();
-    return snapshot.docs.map(toPatient);
+    const snapshot = await query.get();
+    return snapshot.docs
+      .filter((doc) => matchesNameSearch(doc.data().normalizedName, namePrefix))
+      .slice(0, limit)
+      .map(toPatient);
   }
 
   // cria o paciente e reserva o CPF na mesma transação

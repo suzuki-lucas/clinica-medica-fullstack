@@ -1,7 +1,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { db } = require('../config/firebase');
 const { AppError } = require('../errors/AppError');
-
+const { matchesNameSearch } = require('../utils/nameSearch');
 function buildDoctorCrmUniqueKey(normalizedCrm) {
   return `doctor_crm_${Buffer.from(normalizedCrm).toString('base64url')}`;
 }
@@ -36,7 +36,7 @@ class DoctorRepository {
     return toDoctor(snapshot);
   }
 
-  async findAll({ normalizedName, normalizedCrm, specialtyId, limit }) {
+    async findAll({ normalizedName, normalizedCrm, specialtyId, limit }) {
     let query = this.doctors;
 
     if (specialtyId) {
@@ -48,17 +48,23 @@ class DoctorRepository {
         .orderBy('normalizedCrm', 'asc')
         .startAt(normalizedCrm)
         .endAt(`${normalizedCrm}\uf8ff`);
-    } else if (normalizedName) {
-      query = query
-        .orderBy('normalizedName', 'asc')
-        .startAt(normalizedName)
-        .endAt(`${normalizedName}\uf8ff`);
-    } else {
-      query = query.orderBy('normalizedName', 'asc');
+      const snapshot = await query.limit(limit).get();
+      return snapshot.docs.map(toDoctor);
     }
 
-    const snapshot = await query.limit(limit).get();
-    return snapshot.docs.map(toDoctor);
+    query = query.orderBy('normalizedName', 'asc');
+
+    if (!normalizedName) {
+      const snapshot = await query.limit(limit).get();
+      return snapshot.docs.map(toDoctor);
+    }
+
+    // busca por qualquer parte do nome ("felipe" acha "Dr. Felipe Souza")
+    const snapshot = await query.get();
+    return snapshot.docs
+      .filter((doc) => matchesNameSearch(doc.data().normalizedName, normalizedName))
+      .slice(0, limit)
+      .map(toDoctor);
   }
 
   async create(data) {
