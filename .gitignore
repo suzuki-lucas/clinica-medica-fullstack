@@ -4,3 +4,7 @@
 node_modules/
 serviceAccountKey.json
 credentials/
+.firebaserc
+.firebase/
+firebase-debug.log
+firestore-debug.log
