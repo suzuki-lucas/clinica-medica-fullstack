@@ -198,6 +198,32 @@ As credenciais do backend são geradas a partir de uma "service account" (conta 
 ```
 GOOGLE_APPLICATION_CREDENTIALS=./caminho/para/seu/serviceAccountKey.json
 ```
+### Firestore: regras, índices e dados de desenvolvimento
+
+Use um **projeto Firebase só de desenvolvimento**, nunca o de produção.
+
+- `firestore.rules`: bloqueia todo acesso direto do cliente. O frontend só fala com a API, e o backend usa o Admin SDK, que não passa pelas regras.
+- `firestore.indexes.json`: índices compostos exigidos pelas queries da API.
+
+**Aplicar regras e índices** (na raiz do projeto):
+
+```bash
+npm install -g firebase-tools
+firebase login
+cp .firebaserc.example .firebaserc   # troque pelo ID do seu projeto
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+O `.firebaserc` real não é versionado.
+
+**Popular dados fictícios (seed):**
+
+```bash
+cd backend/functions
+npm run seed
+```
+
+Cria especialidades, médicos, pacientes e consultas de demonstração. Todos os dados são fictícios. Rodar de novo não duplica nada: o que já existe é pulado.
 
 -----
 
