@@ -41,17 +41,40 @@ class AppointmentRepository {
     return toAppointment(snapshot);
   }
 
-  async findAll({ from, to, status, doctorId, patientId, limit }) {
-    let query = this.appointments;
+    async findAll({ from, to, status, doctorId, patientId, limit }) {
+    const hasEqualityFilter = Boolean(status || doctorId || patientId);
 
+    // Só período: intervalo + ordenação no mesmo campo, não precisa de índice composto
+    if (!hasEqualityFilter) {
+      let query = this.appointments;
+      if (from) query = query.where('startsAt', '>=', Timestamp.fromDate(from));
+      if (to) query = query.where('startsAt', '<', Timestamp.fromDate(to));
+
+      const snapshot = await query.orderBy('startsAt', 'asc').limit(limit).get();
+      return snapshot.docs.map(toAppointment);
+    }
+
+    // Com paciente/médico/status: o Firestore filtra só por igualdade (sem índice composto)
+    // e o período, a ordenação e o limite são aplicados aqui
+    let query = this.appointments;
     if (status) query = query.where('status', '==', status);
     if (doctorId) query = query.where('doctorId', '==', doctorId);
     if (patientId) query = query.where('patientId', '==', patientId);
-    if (from) query = query.where('startsAt', '>=', Timestamp.fromDate(from));
-    if (to) query = query.where('startsAt', '<', Timestamp.fromDate(to));
 
-    const snapshot = await query.orderBy('startsAt', 'asc').limit(limit).get();
-    return snapshot.docs.map(toAppointment);
+    const snapshot = await query.get();
+    const fromMs = from ? from.getTime() : null;
+    const toMs = to ? to.getTime() : null;
+
+    return snapshot.docs
+      .map(toAppointment)
+      .filter((appointment) => {
+        const startsAtMs = Date.parse(appointment.startsAt);
+        if (fromMs !== null && startsAtMs < fromMs) return false;
+        if (toMs !== null && startsAtMs >= toMs) return false;
+        return true;
+      })
+      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
+      .slice(0, limit);
   }
 
   // Resumo do paciente (sem CPF, telefone ou endereço)
