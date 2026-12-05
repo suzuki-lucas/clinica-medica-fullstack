@@ -21,6 +21,7 @@ import AppointmentForm from '../../components/Appointment/AppointmentForm';
 import AppointmentDetails from '../../components/Appointment/AppointmentDetails';
 import Modal from '../../components/Appointment/Modal';
 import '../../components/Appointment/Appointment.css';
+import { useAuth } from '../../hooks/useAuth';
 
 const LIST_LIMIT = 100;
 
@@ -34,6 +35,8 @@ function initialFilters() {
 }
 
 export default function Appointments() {
+  const { user } = useAuth();
+  const isDoctor = user.role === 'doctor';
   const [draft, setDraft] = useState(initialFilters);
   const [applied, setApplied] = useState(draft);
   const [items, setItems] = useState([]);
@@ -120,11 +123,13 @@ export default function Appointments() {
 
   return (
     <div className="appointments-page">
-      <div className="page-header">
-        <h2>Consultas</h2>
-        <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
-          Nova consulta
-        </button>
+        <div className="page-header">
+        <h2>{isDoctor ? 'Minhas consultas' : 'Consultas'}</h2>
+        {!isDoctor && (
+          <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+            Nova consulta
+          </button>
+        )}
       </div>
 
       {success && (
@@ -141,6 +146,7 @@ export default function Appointments() {
         fetchPatients={fetchPatientOptions}
         fetchDoctors={fetchDoctorOptions}
         busy={loading}
+        hideLookups={isDoctor}
       />
 
       {loading && <div className="loading-state">Carregando consultas...</div>}
@@ -157,9 +163,11 @@ export default function Appointments() {
       {!loading && !loadError && items.length === 0 && (
         <div className="empty-state">
           <p>Nenhuma consulta encontrada para os filtros selecionados.</p>
-          <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
-            Agendar consulta
-          </button>
+          {!isDoctor && (
+            <button type="button" className="btn btn-primary" onClick={() => setFormOpen(true)}>
+              Agendar consulta
+            </button>
+          )}
         </div>
       )}
 

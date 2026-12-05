@@ -11,16 +11,16 @@ class AppointmentController {
   }
 
   async findAll(req, res) {
-    const appointments = await this.service.findAll(req.query);
+    const appointments = await this.service.findAll(req.query, req.user);
     return res.status(200).json({ data: appointments, count: appointments.length });
   }
 
   async findById(req, res) {
-    const appointment = await this.service.findById(req.params.id);
+    const appointment = await this.service.findById(req.params.id, req.user);
     return res.status(200).json({ data: appointment });
   }
 
-    async changeStatus(req, res) {
+  async changeStatus(req, res) {
     const appointment = await this.service.changeStatus(req.params.id, req.body, req.user);
     return res.status(200).json({ data: appointment });
   }

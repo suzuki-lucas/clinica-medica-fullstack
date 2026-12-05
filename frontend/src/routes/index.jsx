@@ -32,9 +32,10 @@ import DoctorsPage from '../pages/Doctors';
 
 // 🎯 Objetivo 1: Criar componente de rota privada
 // sem login vai pro /login; com login mostra a página dentro do Layout (menu + sair)
-function PrivateRoute({ children }) {
+function PrivateRoute({ children, roles }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
+  if (roles && !roles.includes(user.role)) return <Navigate to="/dashboard" replace />;
   return <Layout>{children}</Layout>;
 }
 
@@ -66,7 +67,7 @@ export default function AppRoutes() {
       <Route
         path="/specialties"
         element={
-          <PrivateRoute>
+          <PrivateRoute roles={['receptionist']}>
             <SpecialtiesPage />
           </PrivateRoute>
         }
@@ -75,7 +76,7 @@ export default function AppRoutes() {
       <Route
         path="/patients"
         element={
-          <PrivateRoute>
+          <PrivateRoute roles={['receptionist']}>
             <PatientsPage />
           </PrivateRoute>
         }
@@ -84,7 +85,7 @@ export default function AppRoutes() {
       <Route
         path="/doctors"
         element={
-          <PrivateRoute>
+          <PrivateRoute roles={['receptionist']}>
             <DoctorsPage />
           </PrivateRoute>
         }
