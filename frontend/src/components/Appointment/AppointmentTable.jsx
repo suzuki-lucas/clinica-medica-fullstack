@@ -1,4 +1,4 @@
-import { STATUS_LABELS, formatDate } from './appointmentUtils';
+import { STATUS_LABELS, INACTIVE_STATUSES, formatDate } from './appointmentUtils';
 
 // Consultas canceladas continuam na lista (só ficam com aparência esmaecida)
 export default function AppointmentTable({ appointments, onView }) {
@@ -20,7 +20,7 @@ export default function AppointmentTable({ appointments, onView }) {
           {appointments.map((appointment) => (
             <tr
               key={appointment.id}
-              className={appointment.status === 'cancelled' ? 'row-cancelled' : ''}
+              className={INACTIVE_STATUSES.includes(appointment.status) ? 'row-cancelled' : ''}
             >
               <td>{formatDate(appointment.date)}</td>
               <td>{appointment.time}</td>

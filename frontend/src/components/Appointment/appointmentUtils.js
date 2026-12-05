@@ -3,8 +3,38 @@ export const NOTES_MAX_LENGTH = 500;
 
 export const STATUS_LABELS = {
   scheduled: 'Agendada',
+  confirmed: 'Confirmada',
+  checked_in: 'Check-in feito',
+  in_progress: 'Em atendimento',
+  completed: 'Finalizada',
   cancelled: 'Cancelada',
+  no_show: 'Faltou',
 };
+
+export const STATUS_ACTIONS = {
+  scheduled: [
+    { to: 'confirmed', label: 'Confirmar' },
+    { to: 'no_show', label: 'Marcar falta', danger: true },
+    { to: 'cancelled', label: 'Cancelar consulta', danger: true },
+  ],
+  confirmed: [
+    { to: 'checked_in', label: 'Fazer check-in' },
+    { to: 'no_show', label: 'Marcar falta', danger: true },
+    { to: 'cancelled', label: 'Cancelar consulta', danger: true },
+  ],
+  checked_in: [
+    { to: 'in_progress', label: 'Iniciar atendimento' },
+    { to: 'cancelled', label: 'Cancelar consulta', danger: true },
+  ],
+  in_progress: [{ to: 'completed', label: 'Finalizar' }],
+  completed: [],
+  cancelled: [],
+  no_show: [],
+};
+
+export const DOCTOR_ALLOWED = ['in_progress', 'completed'];
+
+export const INACTIVE_STATUSES = ['cancelled', 'no_show'];
 
 // data e hora de agora no fuso da clínica: { date: 'YYYY-MM-DD', time: 'HH:mm' }
 export function nowInClinic() {
@@ -51,6 +81,9 @@ const MESSAGES = {
   DOCTOR_NOT_FOUND: 'O médico selecionado não existe mais. Escolha outro médico.',
   APPOINTMENT_NOT_FOUND: 'Consulta não encontrada. Ela pode ter sido removida.',
   INVALID_PERIOD: 'A data inicial não pode ser posterior à data final.',
+  INVALID_STATUS_TRANSITION: 'Essa mudança de status não é permitida para esta consulta.',
+  NO_SHOW_BEFORE_START: 'Só é possível marcar falta depois do horário da consulta.',
+  FORBIDDEN: 'Você não tem permissão para alterar esta consulta.',
 };
 
 // transforma o erro do Axios em { status, code, field, message } com texto amigável

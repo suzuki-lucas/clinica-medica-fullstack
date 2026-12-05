@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  changeAppointmentStatus,
   createAppointment,
   getAppointment,
   listAppointments,
@@ -7,6 +8,7 @@ import {
   listPatients,
 } from '../../services/appointmentService';
 import {
+  STATUS_LABELS,
   describeError,
   formatDate,
   nowInClinic,
@@ -102,9 +104,15 @@ export default function Appointments() {
           ? { ...current, loading: false, error: info.message }
           : current,
       );
-      // consulta sumiu: atualiza a lista para refletir
       if (info.code === 'APPOINTMENT_NOT_FOUND') load(applied);
     }
+  }
+
+  async function handleStatusChange(id, status) {
+    const updated = await changeAppointmentStatus(id, status);
+    setDetail((current) => (current && current.data.id === id ? { ...current, data: updated } : current));
+    setSuccess(`Status atualizado para "${STATUS_LABELS[status]}".`);
+    load(applied);
   }
 
   const closeForm = useCallback(() => setFormOpen(false), []);
@@ -183,6 +191,7 @@ export default function Appointments() {
             loading={detail.loading}
             error={detail.error}
             onClose={closeDetail}
+            onChangeStatus={handleStatusChange}
           />
         </Modal>
       )}
