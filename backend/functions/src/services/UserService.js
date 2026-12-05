@@ -86,9 +86,6 @@ class UserService {
       throw new AppError(409, 'CANNOT_DELETE_SELF', 'Você não pode excluir o próprio perfil');
     }
     const user = await this.findById(id);
-    if (user.doctorId) {
-      throw new AppError(409, 'USER_LINKED_TO_DOCTOR', 'Usuário vinculado a um médico. Remova o vínculo antes');
-    }
     await this.userRepository.delete(id);
   }
 }

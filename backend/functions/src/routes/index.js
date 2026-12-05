@@ -7,6 +7,7 @@ const { patientsRouter } = require('./patients');
 const { doctorsRouter } = require('./doctors');
 const { appointmentsRouter } = require('./appointments');
 
+
 const { Router } = require('express');
 // TODO: Importe o 'usersRouter' do arquivo de rotas de usuários.
 // TODO: Importe o 'authMiddleware'.
@@ -19,7 +20,7 @@ const userController = new UserController();
 router.get('/me', authMiddleware, userController.me.bind(userController));
 router.use('/users', usersRouter);
 router.use('/specialties', authMiddleware, specialtiesRouter);
-router.use('/patients', authMiddleware, patientsRouter);
+router.use('/patients', authMiddleware, authorize('receptionist'), patientsRouter);
 router.use('/doctors', authMiddleware, authorize('receptionist', 'doctor'), doctorsRouter);
 router.use('/appointments', authMiddleware, authorize('receptionist', 'doctor'), appointmentsRouter);
 /**

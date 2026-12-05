@@ -31,10 +31,11 @@ import './Dashboard.css';
 const ROLES = { receptionist: 'Recepcionista', doctor: 'Médico' };
 
 const SHORTCUTS = [
-  { label: 'Agendar / ver consultas', to: '/appointments' },
-  { label: 'Pacientes', to: '/patients' },
-  { label: 'Médicos', to: '/doctors' },
-  { label: 'Especialidades', to: '/specialties' },
+  { label: 'Agendar / ver consultas', to: '/appointments', roles: ['receptionist'] },
+  { label: 'Minhas consultas', to: '/appointments', roles: ['doctor'] },
+  { label: 'Pacientes', to: '/patients', roles: ['receptionist'] },
+  { label: 'Médicos', to: '/doctors', roles: ['receptionist'] },
+  { label: 'Especialidades', to: '/specialties', roles: ['receptionist'] },
 ];
 
 function todayInClinic() {

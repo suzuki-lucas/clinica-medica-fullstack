@@ -3,17 +3,16 @@ import { useAuth } from '../../hooks/useAuth';
 import Logo from '../Logo';
 import './Layout.css';
 
-// as telas de cadastro entram nos próximos passos, por enquanto só o início funciona
 const MENU = [
-  { label: 'Início', to: '/dashboard', ready: true },
-  { label: 'Pacientes', to: '/patients', ready: true },
-  { label: 'Médicos', to: '/doctors', ready: true },
-  { label: 'Especialidades', to: '/specialties', ready: true },
-  { label: 'Consultas', to: '/appointments', ready: true },
+  { label: 'Início', to: '/dashboard', roles: ['receptionist', 'doctor'] },
+  { label: 'Pacientes', to: '/patients', roles: ['receptionist'] },
+  { label: 'Médicos', to: '/doctors', roles: ['receptionist'] },
+  { label: 'Especialidades', to: '/specialties', roles: ['receptionist'] },
+  { label: 'Consultas', to: '/appointments', roles: ['receptionist', 'doctor'] },
 ];
 
 export default function Layout({ children }) {
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
 
   async function handleLogout() {
@@ -30,21 +29,15 @@ export default function Layout({ children }) {
         </div>
 
         <nav>
-          {MENU.map((item) =>
-            item.ready ? (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')}
-              >
-                {item.label}
-              </NavLink>
-            ) : (
-              <span key={item.to} className="menu-item disabled" title="Em breve">
-                {item.label}
-              </span>
-            )
-          )}
+          {MENU.filter((item) => item.roles.includes(user.role)).map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={({ isActive }) => (isActive ? 'menu-item active' : 'menu-item')}
+            >
+              {item.to === '/appointments' && user.role === 'doctor' ? 'Minhas consultas' : item.label}
+            </NavLink>
+          ))}
         </nav>
 
         <div className="sidebar-footer">

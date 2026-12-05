@@ -10,6 +10,7 @@ export default function AppointmentFilters({
   fetchPatients,
   fetchDoctors,
   busy,
+  hideLookups,
 }) {
   const periodInvalid = Boolean(value.from && value.to && value.from > value.to);
 
@@ -61,23 +62,27 @@ export default function AppointmentFilters({
           </select>
         </div>
 
-        <LookupSelect
-          id="filter-doctor"
-          label="Médico"
-          value={value.doctorId}
-          onChange={(next) => setField('doctorId', next)}
-          fetchOptions={fetchDoctors}
-          emptyLabel="Todos os médicos"
-        />
+        {!hideLookups && (
+          <>
+            <LookupSelect
+              id="filter-doctor"
+              label="Médico"
+              value={value.doctorId}
+              onChange={(next) => setField('doctorId', next)}
+              fetchOptions={fetchDoctors}
+              emptyLabel="Todos os médicos"
+            />
 
-        <LookupSelect
-          id="filter-patient"
-          label="Paciente"
-          value={value.patientId}
-          onChange={(next) => setField('patientId', next)}
-          fetchOptions={fetchPatients}
-          emptyLabel="Todos os pacientes"
-        />
+            <LookupSelect
+              id="filter-patient"
+              label="Paciente"
+              value={value.patientId}
+              onChange={(next) => setField('patientId', next)}
+              fetchOptions={fetchPatients}
+              emptyLabel="Todos os pacientes"
+            />
+          </>
+        )}
       </div>
 
       {periodInvalid && (
