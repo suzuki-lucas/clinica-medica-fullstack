@@ -1,6 +1,43 @@
-import { STATUS_LABELS, formatDate, formatTimestamp } from './appointmentUtils';
+import { useState } from 'react';
+import { useAuth } from '../../hooks/useAuth';
+import {
+  DOCTOR_ALLOWED,
+  STATUS_ACTIONS,
+  STATUS_LABELS,
+  describeError,
+  formatDate,
+  formatTimestamp,
+} from './appointmentUtils';
 
-export default function AppointmentDetails({ appointment, loading, error, onClose }) {
+const label = (status) => STATUS_LABELS[status] ?? status;
+
+export default function AppointmentDetails({ appointment, loading, error, onClose, onChangeStatus }) {
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  
+  const actions = (STATUS_ACTIONS[appointment.status] ?? []).filter((action) => {
+    if (user.role !== 'doctor') return true;
+    return DOCTOR_ALLOWED.includes(action.to) && appointment.doctor.id === user.doctorId;
+  });
+
+  async function handleAction(action) {
+    if (action.danger && !window.confirm(`${action.label}? Essa ação não pode ser desfeita.`)) {
+      return;
+    }
+    setBusy(true);
+    setActionError('');
+    try {
+      await onChangeStatus(appointment.id, action.to);
+    } catch (err) {
+      setActionError(describeError(err, 'Não foi possível alterar o status.').message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const history = appointment.statusHistory ?? [];
+
   return (
     <div>
       {error && (
@@ -8,14 +45,17 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
           {error}
         </div>
       )}
+      {actionError && (
+        <div className="alert alert-error" role="alert">
+          {actionError}
+        </div>
+      )}
       {loading && <p className="field-hint">Atualizando dados...</p>}
 
       <dl className="details-list">
         <dt>Status</dt>
         <dd>
-          <span className={`badge badge-${appointment.status}`}>
-            {STATUS_LABELS[appointment.status] ?? appointment.status}
-          </span>
+          <span className={`badge badge-${appointment.status}`}>{label(appointment.status)}</span>
         </dd>
 
         <dt>Data</dt>
@@ -38,8 +78,11 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
         <dt>Observações</dt>
         <dd className="details-notes">{appointment.notes || 'Sem observações.'}</dd>
 
-        <dt>Agendada em</dt>
-        <dd>{formatTimestamp(appointment.createdAt)}</dd>
+        <dt>Agendada por</dt>
+        <dd>
+          {appointment.scheduledByUserName || 'Não registrado'} em{' '}
+          {formatTimestamp(appointment.createdAt)}
+        </dd>
 
         {appointment.status === 'cancelled' && (
           <>
@@ -48,6 +91,38 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
           </>
         )}
       </dl>
+
+      {actions.length > 0 && (
+        <div className="status-actions">
+          {actions.map((action) => (
+            <button
+              key={action.to}
+              type="button"
+              className={`btn btn-small ${action.danger ? 'btn-danger' : 'btn-primary'}`}
+              disabled={busy || loading}
+              onClick={() => handleAction(action)}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <h4 className="details-title">Histórico</h4>
+      {history.length === 0 ? (
+        <p className="field-hint">Sem histórico registrado.</p>
+      ) : (
+        <ul className="history">
+          {history.map((entry, index) => (
+            <li key={index}>
+              {entry.from ? `${label(entry.from)} → ${label(entry.to)}` : `Criada como ${label(entry.to)}`}
+              <small>
+                {entry.byUserName || 'Usuário não identificado'} em {formatTimestamp(entry.at)}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="form-actions" style={{ marginTop: 20 }}>
         <button type="button" className="btn btn-secondary" onClick={onClose}>

@@ -22,6 +22,11 @@ export async function createAppointment(payload) {
   return data.data;
 }
 
+export async function changeAppointmentStatus(id, status) {
+  const { data } = await api.patch(`/appointments/${encodeURIComponent(id)}/status`, { status });
+  return data.data;
+}
+
 // Listas usadas nos seletores do formulário e dos filtros.
 // A API limita a 100 itens, então a busca por nome (prefixo) ajuda quando há muitos cadastros.
 export async function listPatients(name) {

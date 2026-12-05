@@ -213,6 +213,60 @@
   background: #e6e8ec;
   color: #5b6b7a;
 }
+
+.badge-confirmed {
+  background: #e3f4e8;
+  color: #1b6b36;
+}
+.badge-checked_in {
+  background: #fff3d6;
+  color: #8a5a00;
+}
+.badge-in_progress {
+  background: #e7e3fa;
+  color: #4a3a9a;
+}
+.badge-completed {
+  background: #d7f0e2;
+  color: #0f5a2c;
+}
+.badge-no_show {
+  background: #fde3e5;
+  color: #9a1c2b;
+}
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+.btn-danger {
+  background: #fff;
+  color: #b00020;
+  border-color: #b00020;
+}
+.history {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  border-left: 2px solid #bcd6e6;
+}
+.history li {
+  padding: 4px 0 8px 12px;
+  color: #1f2d3d;
+}
+.history small {
+  display: block;
+  color: #5b6b7a;
+}
+.details-title {
+  margin: 20px 0 6px;
+  font-size: 14px;
+  color: #005a8d;
+}
+
 .empty-state,
 .loading-state {
   text-align: center;
