@@ -1,6 +1,7 @@
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { db } = require('../config/firebase');
 const { AppError } = require('../errors/AppError');
+const { RELEASE_SLOT } = require('../utils/appointmentStatus');
 
 // Chave determinística do slot: um médico não pode ter dois slots no mesmo instante.
 // O doctorId é validado (letras, números, _ e -) antes de chegar aqui.
@@ -25,6 +26,14 @@ function toAppointment(snapshot) {
     updatedAt: data.updatedAt?.toDate().toISOString() ?? null,
     cancelledAt: data.cancelledAt?.toDate().toISOString() ?? null,
     cancelledByUserId: data.cancelledByUserId ?? null,
+    scheduledByUserName: data.scheduledByUserName ?? null,
+    statusHistory: (data.statusHistory ?? []).map((h) => ({
+      from: h.from ?? null,
+      to: h.to,
+      byUserId: h.byUserId ?? null,
+      byUserName: h.byUserName ?? null,
+      at: h.at?.toDate().toISOString() ?? null,
+    })),
   };
 }
 
@@ -156,6 +165,17 @@ class AppointmentRepository {
         status: 'scheduled',
         notes: data.notes,
         scheduledByUserId: data.scheduledByUserId,
+        scheduledByUserName: data.scheduledByUserName ?? null,
+        scheduledByUserName: data.scheduledByUserName ?? null,
+        statusHistory: [
+          {
+            from: null,
+            to: 'scheduled',
+            byUserId: data.scheduledByUserId,
+            byUserName: data.scheduledByUserName ?? null,
+            at: Timestamp.now(),
+          },
+        ],
         createdAt: now,
         updatedAt: now,
       });
@@ -168,8 +188,56 @@ class AppointmentRepository {
       });
     });
 
-    return this.findById(appointmentRef.id);
+        return this.findById(appointmentRef.id);
+  }
+
+  // Troca o status numa transação: confere a regra, grava o histórico
+  // e libera o horário do médico se foi cancelada ou faltou.
+  async changeStatus(id, { to, user, validate }) {
+    const ref = this.appointments.doc(id);
+
+    await db.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (!snapshot.exists) {
+        throw new AppError(404, 'APPOINTMENT_NOT_FOUND', 'Consulta não encontrada.');
+      }
+
+      const current = snapshot.data();
+      const startsAt = current.startsAt.toDate();
+
+      validate({ status: current.status, doctorId: current.doctorId, startsAt });
+
+      // serverTimestamp não funciona dentro de array, por isso Timestamp.now()
+      const entry = {
+        from: current.status,
+        to,
+        byUserId: user.uid,
+        byUserName: user.name ?? user.email ?? null,
+        at: Timestamp.now(),
+      };
+
+      const changes = {
+        status: to,
+        updatedAt: FieldValue.serverTimestamp(),
+        statusHistory: [...(current.statusHistory ?? []), entry],
+      };
+
+      if (to === 'cancelled') {
+        changes.cancelledAt = FieldValue.serverTimestamp();
+        changes.cancelledByUserId = user.uid;
+      }
+
+      transaction.update(ref, changes);
+
+      if (RELEASE_SLOT.includes(to)) {
+        transaction.delete(this.slots.doc(buildSlotKey(current.doctorId, startsAt)));
+      }
+    });
+
+    return this.findById(id);
   }
 }
 
 module.exports = { AppointmentRepository };
+
+

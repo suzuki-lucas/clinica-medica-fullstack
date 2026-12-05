@@ -20,16 +20,21 @@ class AppointmentController {
     return res.status(200).json({ data: appointment });
   }
 
-  /*
-   * PRÓXIMA ENTREGA: UPDATE E CANCELAMENTO
-   *
-  async update(req, res) {
-    const appointment = await this.service.update(req.params.id, req.body, req.user);
+    async changeStatus(req, res) {
+    const appointment = await this.service.changeStatus(req.params.id, req.body, req.user);
     return res.status(200).json({ data: appointment });
   }
 
   async cancel(req, res) {
     const appointment = await this.service.cancel(req.params.id, req.user);
+    return res.status(200).json({ data: appointment });
+  }
+
+  /*
+   * PRÓXIMA ENTREGA: UPDATE E CANCELAMENTO
+   *
+  async update(req, res) {
+    const appointment = await this.service.update(req.params.id, req.body, req.user);
     return res.status(200).json({ data: appointment });
   }
   */

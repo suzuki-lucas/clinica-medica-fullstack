@@ -8,8 +8,8 @@ const controller = new AppointmentController();
 appointmentsRouter.post('/', asyncHandler(controller.create.bind(controller)));
 appointmentsRouter.get('/', asyncHandler(controller.findAll.bind(controller)));
 
-// PRÓXIMA ENTREGA: declarar /:id/cancel antes de /:id por clareza
-// appointmentsRouter.patch('/:id/cancel', asyncHandler(controller.cancel.bind(controller)));
+appointmentsRouter.patch('/:id/status', asyncHandler(controller.changeStatus.bind(controller)));
+appointmentsRouter.patch('/:id/cancel', asyncHandler(controller.cancel.bind(controller)));
 
 appointmentsRouter.get('/:id', asyncHandler(controller.findById.bind(controller)));
 

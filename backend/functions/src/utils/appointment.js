@@ -1,6 +1,6 @@
 const { AppError } = require('../errors/AppError');
 
-const STATUSES = ['scheduled', 'cancelled'];
+const { STATUSES } = require('./appointmentStatus');
 const NOTES_MAX_LENGTH = 500;
 
 const CREATE_ALLOWED_FIELDS = new Set(['patientId', 'doctorId', 'date', 'time', 'notes']);
