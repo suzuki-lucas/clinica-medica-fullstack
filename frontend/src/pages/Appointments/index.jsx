@@ -6,6 +6,7 @@ import {
   listAppointments,
   listDoctors,
   listPatients,
+  updateAppointment,
 } from '../../services/appointmentService';
 import {
   STATUS_LABELS,
@@ -45,6 +46,7 @@ export default function Appointments() {
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [detail, setDetail] = useState(null); // { data, loading, error }
+  const [editing, setEditing] = useState(null);
 
   // evita que uma resposta antiga sobrescreva uma mais nova
   const requestId = useRef(0);
@@ -120,6 +122,24 @@ export default function Appointments() {
 
   const closeForm = useCallback(() => setFormOpen(false), []);
   const closeDetail = useCallback(() => setDetail(null), []);
+
+  function startEdit(appointment) {
+    setDetail(null);
+    setSuccess('');
+    setEditing(appointment);
+  }
+
+  async function handleUpdate(payload) {
+    const updated = await updateAppointment(editing.id, payload);
+    setEditing(null);
+    setSuccess(
+      `Consulta atualizada para ${formatDate(updated.date)} às ${updated.time} ` +
+      `com ${updated.doctor.name} (paciente: ${updated.patient.name}).`,
+    );
+    load(applied);
+  }
+
+  const closeEdit = useCallback(() => setEditing(null), []);
 
   return (
     <div className="appointments-page">
@@ -200,6 +220,28 @@ export default function Appointments() {
             error={detail.error}
             onClose={closeDetail}
             onChangeStatus={handleStatusChange}
+            onEdit={startEdit}
+          />
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title="Editar consulta" onClose={closeEdit}>
+          <AppointmentForm
+            key={editing.id}
+            initialValues={{
+              patientId: editing.patient.id,
+              doctorId: editing.doctor.id,
+              date: editing.date,
+              time: editing.time,
+              notes: editing.notes ?? '',
+            }}
+            submitLabel="Salvar alterações"
+            submittingLabel="Salvando..."
+            onSubmit={handleUpdate}
+            onCancel={closeEdit}
+            fetchPatients={fetchPatientOptions}
+            fetchDoctors={fetchDoctorOptions}
           />
         </Modal>
       )}

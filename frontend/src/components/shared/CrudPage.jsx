@@ -48,8 +48,10 @@ function FieldInput({ field, id, value, onChange, error, disabled }) {
   );
 }
 
-function CrudForm({ fields, validate, toPayload, onSubmit, onCancel, submitLabel }) {
-  const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, ''])));
+function CrudForm({ fields, initialValues, validate, toPayload, onSubmit, onCancel, submitLabel }) {
+  const [values, setValues] = useState(() =>
+    Object.fromEntries(fields.map((f) => [f.name, initialValues?.[f.name] ?? ''])),
+  );
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -142,6 +144,12 @@ export default function CrudPage({
   createItem,
   createdMessage, // (item) => texto
   detailFields, // [{ label, render(item) }]
+  toInitialValues, // (item) => ({ campo: valor })
+  updateItem, // (id, payload) => Promise<item>
+  updatedMessage, // (item) => texto
+  deleteItem, // (id) => Promise<void>
+  deletedMessage, // (item) => texto
+  deleteConfirmMessage, // (item) => texto
 }) {
   const emptyFilters = useMemo(
     () => Object.fromEntries(filterFields.map((f) => [f.name, ''])),
@@ -156,6 +164,10 @@ export default function CrudPage({
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingNow, setDeletingNow] = useState(false);
 
   // guarda a função mais recente sem recarregar a lista a cada render
   const fetchRef = useRef(fetchList);
@@ -207,6 +219,36 @@ export default function CrudPage({
 
   const closeForm = useCallback(() => setFormOpen(false), []);
   const closeDetail = useCallback(() => setDetail(null), []);
+  async function handleUpdate(payload) {
+    const updated = await updateItem(editing.id, payload);
+    setEditing(null);
+    setSuccess(updatedMessage ? updatedMessage(updated) : 'Registro atualizado com sucesso.');
+    load(applied);
+  }
+
+  async function handleDelete() {
+    if (!deleting || deletingNow) return;
+    setDeletingNow(true);
+    setDeleteError('');
+    try {
+      await deleteItem(deleting.id);
+      const removed = deleting;
+      setDeleting(null);
+      setSuccess(deletedMessage ? deletedMessage(removed) : 'Registro excluído com sucesso.');
+      load(applied);
+    } catch (err) {
+      setDeleteError(describeError(err, `Não foi possível excluir ${singular}.`).message);
+    } finally {
+      setDeletingNow(false);
+    }
+  }
+
+  const closeEdit = useCallback(() => setEditing(null), []);
+  const closeDelete = useCallback(() => {
+    if (deletingNow) return;
+    setDeleting(null);
+    setDeleteError('');
+  }, [deletingNow]);
 
   return (
     <div className="appointments-page">
@@ -297,13 +339,41 @@ export default function CrudPage({
                       <td key={c.header}>{c.render(item)}</td>
                     ))}
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-small"
-                        onClick={() => setDetail(item)}
-                      >
-                        Ver detalhes
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-small"
+                          onClick={() => setDetail(item)}
+                        >
+                          Ver detalhes
+                        </button>
+                        {updateItem && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-small"
+                            onClick={() => {
+                              setSuccess('');
+                              setEditing(item);
+                            }}
+                          >
+                            Editar
+                          </button>
+                        )}
+                        {deleteItem && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-small"
+                            style={{ color: '#b91c1c', borderColor: '#b91c1c' }}
+                            onClick={() => {
+                              setSuccess('');
+                              setDeleteError('');
+                              setDeleting(item);
+                            }}
+                          >
+                            Excluir
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -339,6 +409,59 @@ export default function CrudPage({
           <div className="form-actions" style={{ marginTop: 20 }}>
             <button type="button" className="btn btn-secondary" onClick={closeDetail}>
               Fechar
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {editing && (
+        <Modal title={`Editar ${singular}`} onClose={closeEdit}>
+          <CrudForm
+            key={editing.id}
+            fields={formFields}
+            initialValues={
+              toInitialValues
+                ? toInitialValues(editing)
+                : Object.fromEntries(formFields.map((f) => [f.name, editing[f.name] ?? '']))
+            }
+            validate={validate}
+            toPayload={toPayload}
+            onSubmit={handleUpdate}
+            onCancel={closeEdit}
+            submitLabel="Salvar alterações"
+          />
+        </Modal>
+      )}
+
+      {deleting && (
+        <Modal title={`Excluir ${singular}`} onClose={closeDelete}>
+          {deleteError && (
+            <div className="alert alert-error" role="alert">
+              {deleteError}
+            </div>
+          )}
+          <p style={{ margin: '0 0 20px' }}>
+            {deleteConfirmMessage
+              ? deleteConfirmMessage(deleting)
+              : `Tem certeza que deseja excluir este registro? Esta ação não pode ser desfeita.`}
+          </p>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={closeDelete}
+              disabled={deletingNow}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ backgroundColor: '#b91c1c', borderColor: '#b91c1c' }}
+              onClick={handleDelete}
+              disabled={deletingNow}
+            >
+              {deletingNow ? 'Excluindo...' : 'Excluir'}
             </button>
           </div>
         </Modal>

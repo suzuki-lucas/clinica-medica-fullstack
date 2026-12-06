@@ -19,6 +19,17 @@ class PatientController {
     const patient = await this.service.findById(req.params.id);
     return res.status(200).json({ data: patient });
   }
+
+  async update(req, res) {
+    const patient = await this.service.update(req.params.id, req.body);
+    return res.status(200).json({ data: patient });
+  }
+
+  async delete(req, res) {
+    await this.service.delete(req.params.id);
+    return res.status(204).send();
+  }
+
 }
 
 module.exports = { PatientController };

@@ -136,11 +136,6 @@ class DoctorRepository {
     return this.findById(doctorRef.id);
   }
 
-  /*
-   * ============================================================================
-   * PRÓXIMA ENTREGA: UPDATE, VÍNCULO DE USUÁRIO E DELETE
-   * ============================================================================
-   *
   async update(id, changes) {
     const doctorRef = this.doctors.doc(id);
 
@@ -307,7 +302,6 @@ class DoctorRepository {
       transaction.delete(doctorRef);
     });
   }
-  */
 }
 
 module.exports = { DoctorRepository };

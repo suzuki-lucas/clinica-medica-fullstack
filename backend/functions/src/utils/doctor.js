@@ -132,10 +132,7 @@ function normalizeDoctorCreateInput(data) {
   return normalized;
 }
 
-/*
- * PRÓXIMA ENTREGA (UPDATE):
- * Normaliza apenas os campos presentes no PATCH, sem gerar propriedades undefined no Firestore.
- *
+//Normaliza apenas os campos presentes no PATCH, sem gerar propriedades undefined no Firestore.
 function normalizeDoctorUpdateInput(data) {
   const normalized = {};
 
@@ -165,7 +162,6 @@ function normalizeDoctorUpdateInput(data) {
 
   return normalized;
 }
-*/
 
 module.exports = {
   normalizeText,
@@ -177,5 +173,5 @@ module.exports = {
   normalizeSpecialtyId,
   normalizeOptionalUserId,
   normalizeDoctorCreateInput,
-  // normalizeDoctorUpdateInput, // PRÓXIMA ENTREGA (UPDATE)
+  normalizeDoctorUpdateInput,
 };

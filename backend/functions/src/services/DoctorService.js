@@ -5,7 +5,7 @@ const {
   normalizeText,
   normalizeCrmText,
   normalizeDoctorCreateInput,
-  // normalizeDoctorUpdateInput, // PRÓXIMA ENTREGA (UPDATE)
+  normalizeDoctorUpdateInput, 
 } = require('../utils/doctor');
 
 const CREATE_ALLOWED_FIELDS = new Set([
@@ -17,7 +17,6 @@ const CREATE_ALLOWED_FIELDS = new Set([
   'userId',
 ]);
 
-/*
 const UPDATE_ALLOWED_FIELDS = new Set([
   'crm',
   'name',
@@ -25,7 +24,6 @@ const UPDATE_ALLOWED_FIELDS = new Set([
   'phone',
   'email',
 ]);
-*/
 
 function parseLimit(value) {
   if (value === undefined || value === '') return 20;
@@ -142,11 +140,6 @@ class DoctorService {
     return enriched;
   }
 
-  /*
-   * ============================================================================
-   * PRÓXIMA ENTREGA: UPDATE, VÍNCULO DE USUÁRIO E DELETE
-   * ============================================================================
-   *
   async update(id, data = {}) {
     if (!id || typeof id !== 'string' || !id.trim()) {
       throw new AppError(400, 'VALIDATION_ERROR', 'ID obrigatório.');
@@ -215,7 +208,6 @@ class DoctorService {
 
     await this.doctors.deleteIfUnused(id.trim());
   }
-  */
 }
 
 module.exports = { DoctorService };

@@ -22,9 +22,6 @@ export const doctorService = {
     return response.data; // { data: {...} }
   },
 
-  /*
-   * PRÓXIMA ENTREGA (UPDATE, VÍNCULO DE USUÁRIO E DELETE):
-   *
   async update(id, payload) {
     const response = await api.patch(`/doctors/${id}`, payload);
     return response.data;
@@ -38,5 +35,5 @@ export const doctorService = {
   async remove(id) {
     await api.delete(`/doctors/${id}`);
   },
-  */
+
 };

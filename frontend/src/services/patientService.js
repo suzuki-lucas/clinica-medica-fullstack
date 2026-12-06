@@ -20,9 +20,6 @@ export const patientService = {
     return response.data; // { data: {...} }
   },
 
-  /*
-   * PRÓXIMA ENTREGA (UPDATE E DELETE):
-   *
   async update(id, payload) {
     const response = await api.patch(`/patients/${id}`, payload);
     return response.data;
@@ -31,5 +28,5 @@ export const patientService = {
   async remove(id) {
     await api.delete(`/patients/${id}`);
   },
-  */
+
 };

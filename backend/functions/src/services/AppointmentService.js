@@ -5,6 +5,7 @@ const { STATUSES, TRANSITIONS, DOCTOR_ALLOWED } = require('../utils/appointmentS
 const {
   normalizeId,
   normalizeAppointmentCreateInput,
+  normalizeAppointmentUpdateInput,
   parseListFilters,
 } = require('../utils/appointment');
 
@@ -159,11 +160,20 @@ class AppointmentService {
     return this.changeStatus(id, { status: 'cancelled' }, user);
   }
 
-  /*
-   * PRÓXIMA ENTREGA: UPDATE (remarcação)
-   * - update(id, data, user): whitelist patientId, doctorId, date, time, notes;
-   *   trocar o slot de forma atômica quando médico/horário mudarem.
-   */
+  async update(id, data, user) {
+    if (!user || !user.uid) {
+      throw new AppError(401, 'UNAUTHENTICATED', 'Não autenticado');
+    }
+    if (user.role === 'doctor') {
+      throw new AppError(403, 'FORBIDDEN', 'Médico não edita consultas.');
+    }
+
+    const appointmentId = normalizeId(id, 'id');
+    const changes = normalizeAppointmentUpdateInput(data);
+
+    await this.appointments.update(appointmentId, changes);
+    return this.findById(appointmentId, user);
+  }
 }
 
 module.exports = { AppointmentService };

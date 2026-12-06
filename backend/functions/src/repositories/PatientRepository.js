@@ -23,6 +23,7 @@ class PatientRepository {
   constructor() {
     this.collection = db.collection('patients');
     this.uniqueKeys = db.collection('uniqueKeys');
+    this.appointments = db.collection('appointments');
   }
 
   async findById(id) {
@@ -78,6 +79,76 @@ class PatientRepository {
 
     return this.findById(patientRef.id);
   }
+
+  // atualiza os campos enviados e troca a chave única do CPF atomicamente se o CPF mudar
+  async update(id, changes) {
+    const patientRef = this.collection.doc(id);
+
+    await db.runTransaction(async (transaction) => {
+      const patientSnapshot = await transaction.get(patientRef);
+      if (!patientSnapshot.exists) {
+        throw new AppError(404, 'PATIENT_NOT_FOUND', 'Paciente não encontrado.');
+      }
+
+      const current = patientSnapshot.data();
+      const cpfChanged = changes.cpf !== undefined && changes.cpf !== current.cpf;
+      const newUniqueRef = cpfChanged ? this.uniqueKeys.doc(`patient_cpf_${changes.cpf}`) : null;
+
+      if (cpfChanged) {
+        const newUniqueSnapshot = await transaction.get(newUniqueRef);
+        if (newUniqueSnapshot.exists) {
+          throw new AppError(409, 'CPF_ALREADY_EXISTS', 'Já existe um paciente com esse CPF.');
+        }
+      }
+
+      if (cpfChanged) {
+        const oldUniqueRef = this.uniqueKeys.doc(`patient_cpf_${current.cpf}`);
+        transaction.create(newUniqueRef, {
+          type: 'patientCpf',
+          value: changes.cpf,
+          resourceId: id,
+          createdAt: FieldValue.serverTimestamp(),
+        });
+        transaction.delete(oldUniqueRef);
+      }
+
+      transaction.update(patientRef, {
+        ...changes,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+
+    return this.findById(id);
+  }
+
+  // exclui o paciente e libera a chave do CPF somente se não houver consultas vinculadas
+  async deleteIfUnused(id) {
+    const patientRef = this.collection.doc(id);
+
+    await db.runTransaction(async (transaction) => {
+      const patientSnapshot = await transaction.get(patientRef);
+      if (!patientSnapshot.exists) {
+        throw new AppError(404, 'PATIENT_NOT_FOUND', 'Paciente não encontrado.');
+      }
+
+      const appointmentQuery = this.appointments.where('patientId', '==', id).limit(1);
+      const appointmentsSnapshot = await transaction.get(appointmentQuery);
+      if (!appointmentsSnapshot.empty) {
+        throw new AppError(
+          409,
+          'PATIENT_HAS_APPOINTMENTS',
+          'Não é possível excluir um paciente que possui consultas registradas.',
+        );
+      }
+
+      const current = patientSnapshot.data();
+      const uniqueRef = this.uniqueKeys.doc(`patient_cpf_${current.cpf}`);
+
+      transaction.delete(uniqueRef);
+      transaction.delete(patientRef);
+    });
+  }
+
 }
 
 module.exports = { PatientRepository };

@@ -31,7 +31,7 @@ import './Dashboard.css';
 const ROLES = { receptionist: 'Recepcionista', doctor: 'Médico' };
 
 const SHORTCUTS = [
-  { label: 'Agendar / ver consultas', to: '/appointments', roles: ['receptionist'] },
+  { label: 'Agendar / Ver consultas', to: '/appointments', roles: ['receptionist'] },
   { label: 'Minhas consultas', to: '/appointments', roles: ['doctor'] },
   { label: 'Pacientes', to: '/patients', roles: ['receptionist'] },
   { label: 'Médicos', to: '/doctors', roles: ['receptionist'] },

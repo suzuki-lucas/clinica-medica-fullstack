@@ -14,4 +14,6 @@ const DOCTOR_ALLOWED = ['in_progress', 'completed'];
 
 const RELEASE_SLOT = ['cancelled', 'no_show'];
 
-module.exports = { STATUSES, TRANSITIONS, DOCTOR_ALLOWED, RELEASE_SLOT };
+const EDITABLE_STATUSES = ['scheduled', 'confirmed'];
+
+module.exports = { STATUSES, TRANSITIONS, DOCTOR_ALLOWED, RELEASE_SLOT, EDITABLE_STATUSES };

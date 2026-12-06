@@ -20,9 +20,6 @@ class DoctorController {
     return res.status(200).json({ data: doctor });
   }
 
-  /*
-   * PRÓXIMA ENTREGA: UPDATE, VÍNCULO DE USUÁRIO E DELETE
-   *
   async update(req, res) {
     const doctor = await this.service.update(req.params.id, req.body);
     return res.status(200).json({ data: doctor });
@@ -37,7 +34,7 @@ class DoctorController {
     await this.service.delete(req.params.id);
     return res.status(204).send();
   }
-  */
+
 }
 
 module.exports = { DoctorController };
