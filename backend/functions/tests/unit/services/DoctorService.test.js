@@ -188,41 +188,131 @@ test('enrich lança 500 DATA_INTEGRITY_ERROR quando especialidade está ausente'
   );
 });
 
-/*
- * ============================================================================
- * PRÓXIMA ENTREGA: TESTES UNITÁRIOS DE UPDATE, USER-LINK E DELETE
- * ============================================================================
- *
-test('update rejeita body vazio, campos desconhecidos e userId', async () => {
+test('update normaliza campos permitidos e retorna médico enriquecido', async () => {
+  let receivedId;
+  let receivedChanges;
+
+  const mockDoctors = {
+    async update(id, changes) {
+      receivedId = id;
+      receivedChanges = changes;
+      return {
+        id,
+        crm: changes.crm ?? 'CRM-SP 123456',
+        name: changes.name ?? 'Dra. Ana Silva',
+        specialtyId: 'sp-1',
+        phone: changes.phone ?? '11999998888',
+        email: changes.email ?? 'ana@clinica.com',
+        userId: null,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      };
+    },
+  };
+
+  const mockSpecialties = {
+    async findByIds() {
+      return new Map([['sp-1', { id: 'sp-1', name: 'Cardiologia' }]]);
+    },
+  };
+
+  const service = new DoctorService(mockDoctors, mockSpecialties);
+  const result = await service.update(' doc-1 ', {
+    name: '  Dra. Ana   Paula  ',
+    email: ' ANA.PAULA@CLINICA.COM ',
+  });
+
+  assert.equal(receivedId, 'doc-1');
+  assert.equal(receivedChanges.name, 'Dra. Ana Paula');
+  assert.equal(receivedChanges.normalizedName, 'dra. ana paula');
+  assert.equal(receivedChanges.email, 'ana.paula@clinica.com');
+  assert.equal(result.specialty.name, 'Cardiologia');
+});
+
+test('update rejeita body vazio, userId e campos desconhecidos', async () => {
   const service = new DoctorService({}, {});
 
   await assert.rejects(
-    () => service.update('d1', {}),
+    () => service.update('doc-1', {}),
     (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
   );
 
   await assert.rejects(
-    () => service.update('d1', { userId: 'uid-1' }),
+    () => service.update('doc-1', { userId: 'uid-1' }),
+    (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR' && err.details?.field === 'userId',
+  );
+
+  await assert.rejects(
+    () => service.update('doc-1', { name: 'Dr. Teste', role: 'admin' }),
     (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
   );
 });
 
-test('updateUserLink aceita string não vazia ou null e rejeita outros formatos', async () => {
-  const doctorRepo = { updateUserLink: async (id, userId) => ({ id, specialtyId: 'sp-1', userId }) };
-  const specialtyRepo = { findByIds: async () => new Map([['sp-1', { id: 'sp-1', name: 'Cardio' }]]) };
-  const service = new DoctorService(doctorRepo, specialtyRepo);
+test('updateUserLink vincula (string) e desvincula (null), rejeitando payloads inválidos', async () => {
+  const calls = [];
+  const mockDoctors = {
+    async updateUserLink(id, userId) {
+      calls.push({ id, userId });
+      return {
+        id,
+        crm: 'CRM-SP 123456',
+        name: 'Dr. João',
+        specialtyId: 'sp-1',
+        phone: '11999998888',
+        email: 'joao@clinica.com',
+        userId,
+      };
+    },
+  };
+  const mockSpecialties = {
+    async findByIds() {
+      return new Map([['sp-1', { id: 'sp-1', name: 'Cardiologia' }]]);
+    },
+  };
 
-  const linked = await service.updateUserLink('d1', { userId: ' uid-1 ' });
-  assert.equal(linked.userId, 'uid-1');
+  const service = new DoctorService(mockDoctors, mockSpecialties);
 
-  const unlinked = await service.updateUserLink('d1', { userId: null });
+  const linked = await service.updateUserLink('doc-1', { userId: ' uid-99 ' });
+  assert.equal(linked.userId, 'uid-99');
+
+  const unlinked = await service.updateUserLink('doc-1', { userId: null });
   assert.equal(unlinked.userId, null);
 
-  for (const invalid of [{}, { userId: '' }, { userId: 123 }, { userId: 'uid-1', extra: true }]) {
-    await assert.rejects(
-      () => service.updateUserLink('d1', invalid),
-      (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
-    );
-  }
+  assert.deepEqual(calls, [
+    { id: 'doc-1', userId: 'uid-99' },
+    { id: 'doc-1', userId: null },
+  ]);
+
+  await assert.rejects(
+    () => service.updateUserLink('doc-1', {}),
+    (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
+  );
+
+  await assert.rejects(
+    () => service.updateUserLink('doc-1', { userId: '   ' }),
+    (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
+  );
+
+  await assert.rejects(
+    () => service.updateUserLink('doc-1', { userId: 'uid-1', extra: true }),
+    (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
+  );
 });
-*/
+
+test('delete chama deleteIfUnused com ID limpo e rejeita ID vazio', async () => {
+  let deletedId;
+  const mockDoctors = {
+    async deleteIfUnused(id) {
+      deletedId = id;
+    },
+  };
+
+  const service = new DoctorService(mockDoctors, {});
+  await service.delete(' doc-1 ');
+  assert.equal(deletedId, 'doc-1');
+
+  await assert.rejects(
+    () => service.delete('   '),
+    (err) => err.statusCode === 400 && err.code === 'VALIDATION_ERROR',
+  );
+});

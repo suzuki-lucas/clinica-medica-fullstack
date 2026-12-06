@@ -10,8 +10,9 @@ import {
 } from './appointmentUtils';
 
 const label = (status) => STATUS_LABELS[status] ?? status;
+const EDITABLE_STATUSES = ['scheduled', 'confirmed'];
 
-export default function AppointmentDetails({ appointment, loading, error, onClose, onChangeStatus }) {
+export default function AppointmentDetails({ appointment, loading, error, onClose, onChangeStatus, onEdit }) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -20,6 +21,11 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
     if (user.role !== 'doctor') return true;
     return DOCTOR_ALLOWED.includes(action.to) && appointment.doctor.id === user.doctorId;
   });
+
+  const canEdit =
+    Boolean(onEdit) &&
+    user.role !== 'doctor' &&
+    EDITABLE_STATUSES.includes(appointment.status);
 
   async function handleAction(action) {
     if (action.danger && !window.confirm(`${action.label}? Essa ação não pode ser desfeita.`)) {
@@ -92,7 +98,7 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
         )}
       </dl>
 
-      {actions.length > 0 && (
+      {(actions.length > 0 || canEdit) && (
         <div className="status-actions">
           {actions.map((action) => (
             <button
@@ -105,6 +111,16 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
               {action.label}
             </button>
           ))}
+          {canEdit && (
+            <button
+              type="button"
+              className="btn btn-small btn-secondary"
+              disabled={busy || loading}
+              onClick={() => onEdit(appointment)}
+            >
+              Editar consulta
+            </button>
+          )}
         </div>
       )}
 
@@ -123,7 +139,6 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
           ))}
         </ul>
       )}
-
       <div className="form-actions" style={{ marginTop: 20 }}>
         <button type="button" className="btn btn-secondary" onClick={onClose}>
           Fechar

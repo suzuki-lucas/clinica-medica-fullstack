@@ -30,14 +30,10 @@ class AppointmentController {
     return res.status(200).json({ data: appointment });
   }
 
-  /*
-   * PRÓXIMA ENTREGA: UPDATE E CANCELAMENTO
-   *
   async update(req, res) {
     const appointment = await this.service.update(req.params.id, req.body, req.user);
     return res.status(200).json({ data: appointment });
   }
-  */
 }
 
 module.exports = { AppointmentController };

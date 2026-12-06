@@ -13,7 +13,6 @@ appointmentsRouter.patch('/:id/cancel', asyncHandler(controller.cancel.bind(cont
 
 appointmentsRouter.get('/:id', asyncHandler(controller.findById.bind(controller)));
 
-// PRÓXIMA ENTREGA:
-// appointmentsRouter.patch('/:id', asyncHandler(controller.update.bind(controller)));
+appointmentsRouter.patch('/:id', asyncHandler(controller.update.bind(controller)));
 
 module.exports = { appointmentsRouter };

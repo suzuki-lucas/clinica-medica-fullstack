@@ -109,6 +109,18 @@ export default function Doctors() {
       createItem={async (payload) => (await doctorService.create(payload)).data}
       createdMessage={(d) => `Médico ${d.name} cadastrado com sucesso.`}
       detailFields={details}
+      toInitialValues={(d) => ({
+        crm: d.crm ?? '',
+        name: d.name ?? '',
+        specialtyId: d.specialtyId ?? '',
+        phone: d.phone ? formatPhone(d.phone) : '',
+        email: d.email ?? '',
+      })}
+      updateItem={async (id, payload) => (await doctorService.update(id, payload)).data}
+      updatedMessage={(d) => `Médico ${d.name} atualizado com sucesso.`}
+      deleteItem={(id) => doctorService.remove(id)}
+      deletedMessage={(d) => `Médico ${d.name} excluído com sucesso.`}
+      deleteConfirmMessage={(d) => `Tem certeza que deseja excluir o médico "${d.name}"?`}
     />
   );
 }

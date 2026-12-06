@@ -22,6 +22,11 @@ export async function createAppointment(payload) {
   return data.data;
 }
 
+export async function updateAppointment(id, payload) {
+  const { data } = await api.patch(`/appointments/${encodeURIComponent(id)}`, payload);
+  return data.data;
+}
+
 export async function changeAppointmentStatus(id, status) {
   const { data } = await api.patch(`/appointments/${encodeURIComponent(id)}/status`, { status });
   return data.data;

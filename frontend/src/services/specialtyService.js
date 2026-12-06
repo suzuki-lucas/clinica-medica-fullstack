@@ -19,9 +19,6 @@ export const specialtyService = {
     return response.data; // { data: {...} }
   },
 
-  /*
-   * PRÓXIMA ENTREGA (UPDATE E DELETE):
-   *
   async update(id, payload) {
     const response = await api.patch(`/specialties/${id}`, payload);
     return response.data;
@@ -30,5 +27,5 @@ export const specialtyService = {
   async remove(id) {
     await api.delete(`/specialties/${id}`);
   },
-  */
+
 };

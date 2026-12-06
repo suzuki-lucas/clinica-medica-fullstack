@@ -9,6 +9,7 @@ patientsRouter.post('/', asyncHandler(controller.create.bind(controller)));
 patientsRouter.get('/', asyncHandler(controller.findAll.bind(controller)));
 patientsRouter.get('/:id', asyncHandler(controller.findById.bind(controller)));
 
-// TODO: PATCH e DELETE ficam para a próxima entrega
+patientsRouter.patch('/:id', asyncHandler(controller.update.bind(controller)));
+patientsRouter.delete('/:id', asyncHandler(controller.delete.bind(controller)));
 
 module.exports = { patientsRouter };

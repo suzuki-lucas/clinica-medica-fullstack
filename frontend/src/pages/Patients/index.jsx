@@ -83,6 +83,21 @@ export default function Patients() {
       createItem={async (payload) => (await patientService.create(payload)).data}
       createdMessage={(p) => `Paciente ${p.name} cadastrado com sucesso.`}
       detailFields={DETAILS}
+      toInitialValues={(p) => ({
+        name: p.name ?? '',
+        cpf: p.cpf ? formatCpf(p.cpf) : '',
+        birthDate: p.birthDate ?? '',
+        phone: p.phone ? formatPhone(p.phone) : '',
+        email: p.email ?? '',
+        address: p.address ?? '',
+      })}
+      updateItem={async (id, payload) =>
+        (await patientService.update(id, { ...payload, email: payload.email ?? null })).data
+      }
+      updatedMessage={(p) => `Paciente ${p.name} atualizado com sucesso.`}
+      deleteItem={(id) => patientService.remove(id)}
+      deletedMessage={(p) => `Paciente ${p.name} excluído com sucesso.`}
+      deleteConfirmMessage={(p) => `Tem certeza que deseja excluir o paciente "${p.name}"?`}
     />
   );
 }

@@ -8,8 +8,19 @@ const EMPTY = { patientId: '', doctorId: '', date: '', time: '', notes: '' };
 
 // onSubmit(payload) deve lançar o erro do Axios se a API recusar.
 // Em caso de erro o formulário continua aberto e com os dados preenchidos.
-export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fetchDoctors }) {
-  const [values, setValues] = useState(EMPTY);
+export default function AppointmentForm({
+  initialValues = null,
+  submitLabel = 'Agendar consulta',
+  submittingLabel = 'Agendando...',
+  onSubmit,
+  onCancel,
+  fetchPatients,
+  fetchDoctors,
+}) {
+  const isEditing = Boolean(initialValues);
+  const [values, setValues] = useState(() =>
+    initialValues ? { ...EMPTY, ...initialValues, notes: initialValues.notes ?? '' } : EMPTY,
+  );
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null); // { message }
   const [conflict, setConflict] = useState(null); // mensagem do 409
@@ -28,13 +39,17 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
   function validate() {
     const found = {};
     const now = nowInClinic();
+    const scheduleChanged =
+      !isEditing || values.date !== initialValues.date || values.time !== initialValues.time;
 
     if (!values.patientId) found.patientId = 'Selecione o paciente.';
     if (!values.doctorId) found.doctorId = 'Selecione o médico.';
     if (!values.date) found.date = 'Informe a data.';
-    else if (values.date < now.date) found.date = 'A data não pode estar no passado.';
+    else if (scheduleChanged && values.date < now.date) {
+      found.date = 'A data não pode estar no passado.';
+    }
     if (!values.time) found.time = 'Informe a hora.';
-    else if (values.date === now.date && values.time <= now.time) {
+    else if (scheduleChanged && values.date === now.date && values.time <= now.time) {
       found.time = 'Escolha um horário futuro.';
     }
     if (values.notes.length > NOTES_MAX_LENGTH) {
@@ -63,10 +78,15 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
         doctorId: values.doctorId,
         date: values.date,
         time: values.time,
-        notes: values.notes.trim() || undefined,
+        notes: isEditing ? values.notes.trim() || null : values.notes.trim() || undefined,
       });
     } catch (err) {
-      const info = describeError(err, 'Não foi possível agendar a consulta.');
+      const info = describeError(
+        err,
+        isEditing
+          ? 'Não foi possível salvar as alterações da consulta.'
+          : 'Não foi possível agendar a consulta.',
+      );
 
       if (info.code === 'APPOINTMENT_SLOT_TAKEN') {
         setConflict(info.message);
@@ -191,7 +211,7 @@ export default function AppointmentForm({ onSubmit, onCancel, fetchPatients, fet
           Cancelar
         </button>
         <button type="submit" className="btn btn-primary" disabled={submitting}>
-          {submitting ? 'Agendando...' : 'Agendar consulta'}
+          {submitting ? submittingLabel : submitLabel}
         </button>
       </div>
     </form>

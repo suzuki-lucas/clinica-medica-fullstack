@@ -160,6 +160,47 @@ function normalizeAppointmentCreateInput(data, now = new Date()) {
 }
 
 // ---------------------------------------------------------------------------
+// Edição
+// ---------------------------------------------------------------------------
+
+function normalizeAppointmentUpdateInput(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw validationError('Corpo da requisição inválido.');
+  }
+
+  const keys = Object.keys(data);
+  if (keys.length === 0) {
+    throw validationError('Informe ao menos um campo para atualizar.');
+  }
+
+  const unknownFields = keys.filter((field) => !CREATE_ALLOWED_FIELDS.has(field));
+  if (unknownFields.length) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Existem campos não permitidos.', {
+      fields: unknownFields,
+    });
+  }
+
+  const changes = {};
+  if (Object.prototype.hasOwnProperty.call(data, 'patientId')) {
+    changes.patientId = normalizeId(data.patientId, 'patientId');
+  }
+  if (Object.prototype.hasOwnProperty.call(data, 'doctorId')) {
+    changes.doctorId = normalizeId(data.doctorId, 'doctorId');
+  }
+  if (Object.prototype.hasOwnProperty.call(data, 'date')) {
+    changes.date = normalizeDate(data.date);
+  }
+  if (Object.prototype.hasOwnProperty.call(data, 'time')) {
+    changes.time = normalizeTime(data.time);
+  }
+  if (Object.prototype.hasOwnProperty.call(data, 'notes')) {
+    changes.notes = normalizeNotes(data.notes);
+  }
+
+  return changes;
+}
+
+// ---------------------------------------------------------------------------
 // Listagem
 // ---------------------------------------------------------------------------
 
@@ -232,6 +273,7 @@ module.exports = {
   addDays,
   normalizeId,
   normalizeAppointmentCreateInput,
+  normalizeAppointmentUpdateInput,
   parseLimit,
   parseListFilters,
 };

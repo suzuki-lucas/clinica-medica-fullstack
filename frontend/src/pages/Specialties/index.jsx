@@ -37,6 +37,11 @@ export default function Specialties() {
       createItem={async (payload) => (await specialtyService.create(payload)).data}
       createdMessage={(s) => `Especialidade ${s.name} cadastrada com sucesso.`}
       detailFields={DETAILS}
+      updateItem={async (id, payload) => (await specialtyService.update(id, payload)).data}
+      updatedMessage={(s) => `Especialidade ${s.name} atualizada com sucesso.`}
+      deleteItem={(id) => specialtyService.remove(id)}
+      deletedMessage={(s) => `Especialidade ${s.name} excluída com sucesso.`}
+      deleteConfirmMessage={(s) => `Tem certeza que deseja excluir a especialidade "${s.name}"?`}
     />
   );
 }
