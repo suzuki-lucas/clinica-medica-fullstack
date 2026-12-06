@@ -152,6 +152,66 @@
   font-size: 13px !important;
   padding: 7px 10px !important;
 }
+
+.lookup-box {
+  position: relative;
+}
+.lookup-box input {
+  padding-right: 34px;
+}
+.lookup-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 50%;
+  background: #e1eef6;
+  color: #005a8d;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lookup-clear:hover {
+  background: #cfe3f0;
+}
+.lookup-list {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #7fb0cf;
+  border-radius: 6px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.lookup-option {
+  padding: 8px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lookup-option:hover,
+.lookup-option.active {
+  background: #e8f3fa;
+}
+.lookup-option[aria-selected='true'] {
+  font-weight: 600;
+  color: #005a8d;
+}
+.lookup-info {
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
 .form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

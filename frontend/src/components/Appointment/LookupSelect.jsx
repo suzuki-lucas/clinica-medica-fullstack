@@ -1,110 +1,161 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Seletor com busca por nome. Carrega as opções da API (até 100) e refaz a busca ao digitar.
-// fetchOptions(search) deve devolver [{ value, label }].
-// refreshKey: mude esse número para forçar o recarregamento da lista.
 export default function LookupSelect({
   id,
   label,
   value,
   onChange,
   fetchOptions,
-  emptyLabel = 'Selecione',
-  searchPlaceholder = 'Buscar por nome',
-  required = false,
-  disabled = false,
+  emptyLabel,
+  required,
+  disabled,
   error,
   refreshKey = 0,
 }) {
-  const [search, setSearch] = useState('');
+  const [text, setText] = useState('');
   const [options, setOptions] = useState([]);
-  const [selected, setSelected] = useState(null);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [retryKey, setRetryKey] = useState(0);
-
-  // guarda a função mais recente sem refazer a busca a cada render
-  const fetchRef = useRef(fetchOptions);
-  fetchRef.current = fetchOptions;
+  const [active, setActive] = useState(-1);
+  const requestId = useRef(0);
+  const timer = useRef(null);
 
   useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(false);
+    if (!value) setText('');
+  }, [value, refreshKey]);
 
-    const timer = setTimeout(
-      async () => {
-        try {
-          const result = await fetchRef.current(search.trim());
-          if (!cancelled) setOptions(result);
-        } catch {
-          if (!cancelled) setLoadError(true);
-        } finally {
-          if (!cancelled) setLoading(false);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function search(term) {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(async () => {
+      const current = ++requestId.current;
+      setLoading(true);
+      try {
+        const result = await fetchOptions(term.trim());
+        if (current === requestId.current) {
+          setOptions(result.slice(0, 8));
+          setActive(-1);
         }
-      },
-      search ? 300 : 0,
-    );
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [search, refreshKey, retryKey]);
-
-  // mantém a opção escolhida visível mesmo que a busca atual não a traga
-  const fromList = options.find((option) => option.value === value);
-  const current = value ? (fromList ?? (selected?.value === value ? selected : null)) : null;
-  const shown = current && !fromList ? [current, ...options] : options;
+      } catch {
+        if (current === requestId.current) setOptions([]);
+      } finally {
+        if (current === requestId.current) setLoading(false);
+      }
+    }, 250);
+  }
 
   function handleChange(e) {
     const next = e.target.value;
-    setSelected(options.find((option) => option.value === next) ?? null);
-    onChange(next);
+    setText(next);
+    setOpen(true);
+    if (value) onChange(''); // mudou o texto: a escolha anterior deixa de valer
+    search(next);
   }
 
+  function handleFocus() {
+    setOpen(true);
+    search(text);
+  }
+
+  function choose(option) {
+    onChange(option.value);
+    setText(option.label);
+    setOpen(false);
+  }
+
+  function clear() {
+    setText('');
+    setOptions([]);
+    onChange('');
+    setOpen(false);
+  }
+
+  function handleKeyDown(e) {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(i + 1, options.length - 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === 'Enter' && open && active >= 0 && options[active]) {
+      e.preventDefault(); // não envia o formulário, só escolhe
+      choose(options[active]);
+    } else if (e.key === 'Escape') {
+      setOpen(false);
+    }
+  }
+
+  const typedWithoutChoice = Boolean(text.trim()) && !value;
+
   return (
-    <div className="field">
+    <div className="field lookup">
       <label htmlFor={id}>
         {label}
-        {required && ' *'}
+        {required ? ' *' : ''}
       </label>
-      <input
-        type="search"
-        className="lookup-search"
-        placeholder={searchPlaceholder}
-        aria-label={`Buscar ${label.toLowerCase()}`}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        disabled={disabled}
-      />
-      <select
-        id={id}
-        value={value}
-        onChange={handleChange}
-        disabled={disabled}
-        className={error ? 'invalid' : ''}
-        aria-invalid={Boolean(error)}
-      >
-        <option value="">{emptyLabel}</option>
-        {shown.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
 
-      {loading && <p className="field-hint">Carregando...</p>}
-      {loadError && (
-        <p className="field-error" role="alert">
-          Não foi possível carregar a lista.{' '}
-          <button type="button" className="link-button" onClick={() => setRetryKey((k) => k + 1)}>
-            Tentar de novo
+      <div className="lookup-box">
+        <input
+          id={id}
+          type="text"
+          autoComplete="off"
+          value={text}
+          placeholder={emptyLabel}
+          disabled={disabled}
+          className={error ? 'invalid' : ''}
+          onChange={handleChange}
+          onFocus={handleFocus}
+          onBlur={() => setOpen(false)}
+          onKeyDown={handleKeyDown}
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+        />
+
+        {text && !disabled && (
+          <button
+            type="button"
+            className="lookup-clear"
+            aria-label={`Limpar ${label}`}
+            title="Limpar"
+            // mousedown + preventDefault: o clique funciona antes do campo perder o foco
+            onMouseDown={(e) => {
+              e.preventDefault();
+              clear();
+            }}
+          >
+            ×
           </button>
-        </p>
-      )}
-      {!loading && !loadError && search && options.length === 0 && (
-        <p className="field-hint">Nenhum resultado para “{search}”.</p>
+        )}
+
+        {open && (
+          <ul className="lookup-list" role="listbox">
+            {loading && <li className="lookup-info">Buscando...</li>}
+            {!loading && options.length === 0 && (
+              <li className="lookup-info">Nenhum resultado.</li>
+            )}
+            {options.map((option, index) => (
+              <li
+                key={option.value}
+                role="option"
+                aria-selected={option.value === value}
+                className={`lookup-option${index === active ? ' active' : ''}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(option);
+                }}
+              >
+                {option.label}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {typedWithoutChoice && !open && (
+        <p className="field-hint">Escolha uma das opções da lista.</p>
       )}
       {error && (
         <p className="field-error" role="alert">
