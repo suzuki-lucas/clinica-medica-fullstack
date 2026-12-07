@@ -1,0 +1,116 @@
+.btn,
+.menu-item,
+.logout-button,
+.link-button,
+.lookup-option,
+.lookup-clear,
+.modal-close,
+.table tbody tr,
+.stat-card,
+.dash-box,
+.appt-item,
+.badge {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+.btn:not(:disabled) {
+  cursor: pointer;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #004a75;
+  border-color: #004a75;
+  box-shadow: 0 4px 10px rgba(0, 90, 141, 0.3);
+  transform: translateY(-1px);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #e8f3fa;
+  border-color: #004a75;
+  color: #004a75;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #b00020;
+  color: #fff;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.menu-item:not(.active):hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+  padding-left: 18px; /* leve deslocamento ao passar o mouse */
+}
+.menu-item.active:hover {
+  background: #e8f3fa;
+}
+
+.logout-button:hover {
+  background: #fff;
+  color: #005a8d;
+}
+
+.table tbody tr:hover td {
+  background: #eef6fb;
+}
+.table tr.row-cancelled:hover td {
+  background: #eceff3;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(0, 90, 141, 0.18);
+}
+.dash-box:hover {
+  border-color: #7fb0cf;
+  box-shadow: 0 4px 14px rgba(0, 90, 141, 0.1);
+}
+.appt-item:hover {
+  background: #f0f9ff;
+}
+
+.link-button:hover {
+  color: #003b5c;
+}
+
+.field input,
+.field select,
+.field textarea {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field input:hover:not(:disabled),
+.field select:hover:not(:disabled),
+.field textarea:hover:not(:disabled) {
+  border-color: #005a8d;
+}
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: #005a8d;
+  box-shadow: 0 0 0 3px rgba(0, 90, 141, 0.18);
+}
+
+.modal-close:hover {
+  opacity: 0.7;
+  transform: scale(1.15);
+}
+.lookup-clear:hover {
+  background: #cfe3f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+.login-button {
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+.login-button:hover:not(:disabled) {
+  background: #004a75 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 90, 141, 0.3);
+}
