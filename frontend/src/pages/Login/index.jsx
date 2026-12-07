@@ -149,6 +149,7 @@ export default function Login() {
           <div style={{ textAlign: 'center' }}>
             <button
               type="submit"
+              className="login-button"
               disabled={submitting}
               style={{
                 padding: '12px 64px',
@@ -161,6 +162,7 @@ export default function Login() {
                 fontFamily: 'inherit',
                 cursor: submitting ? 'default' : 'pointer',
                 opacity: submitting ? 0.7 : 1,
+                
               }}
             >
               {submitting ? 'Entrando...' : 'Entrar'}
