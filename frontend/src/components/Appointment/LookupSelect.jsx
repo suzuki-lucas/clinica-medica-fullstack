@@ -10,7 +10,7 @@ export default function LookupSelect({
   required,
   disabled,
   error,
-  refreshKey = 0,
+  refreshKey,
 }) {
   const [text, setText] = useState('');
   const [options, setOptions] = useState([]);
