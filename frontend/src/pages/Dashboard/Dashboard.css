@@ -160,7 +160,7 @@
 }
 
 .chart-area {
-  height: 240px;
+  height: 280px;
 }
 
 .chart-note {
@@ -209,3 +209,4 @@
     grid-template-columns: 1fr;
   }
 }
+

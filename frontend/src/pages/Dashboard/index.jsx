@@ -296,13 +296,13 @@ export default function Dashboard() {
                   <BarChart
                     data={metrics.bySpecialty}
                     layout="vertical"
-                    margin={{ top: 4, right: 12, left: 8, bottom: 0 }}
+                    margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e5eef4" horizontal={false} />
-                    <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                    <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11 }} />
+                    <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} domain={[(min) => Math.max(0, Math.floor(min * 0.4)), 'dataMax']} />
+                    <YAxis type="category" dataKey="name" width={160} tick={{ fontSize: 13 }} interval={0}/>
                     <Tooltip />
-                    <Bar dataKey="value" name="Consultas" fill="#005a8d" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="value" name="Consultas" fill="#005a8d" radius={[0, 4, 4, 0]} barSize={28} />
                   </BarChart>
                 </ResponsiveContainer>
               )}
