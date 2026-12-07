@@ -91,9 +91,7 @@ export function AuthProvider({ children }) {
   // 🎯 Objetivo 3: Implementar função de login
   const signIn = useCallback(async ({ email, password }) => {
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, password);
-      const profile = await loadProfile();
-      setUser({ uid: credential.user.uid, email: credential.user.email, ...profile });
+      await signInWithEmailAndPassword(auth, email, password);
     } catch (err) {
       await firebaseSignOut(auth);
       throw new Error(friendlyError(err));
