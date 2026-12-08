@@ -4,19 +4,30 @@ import {
   DOCTOR_ALLOWED,
   STATUS_ACTIONS,
   STATUS_LABELS,
+  TYPE_LABELS,
   describeError,
   formatDate,
   formatTimestamp,
+  getAppointmentDuration,
+  getAppointmentType,
+  getEndTime,
 } from './appointmentUtils';
 
 const label = (status) => STATUS_LABELS[status] ?? status;
 const EDITABLE_STATUSES = ['scheduled', 'confirmed'];
 
-export default function AppointmentDetails({ appointment, loading, error, onClose, onChangeStatus, onEdit }) {
+export default function AppointmentDetails({
+  appointment,
+  loading,
+  error,
+  onClose,
+  onChangeStatus,
+  onEdit,
+}) {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
-  
+
   const actions = (STATUS_ACTIONS[appointment.status] ?? []).filter((action) => {
     if (user.role !== 'doctor') return true;
     return DOCTOR_ALLOWED.includes(action.to) && appointment.doctor.id === user.doctorId;
@@ -43,6 +54,9 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
   }
 
   const history = appointment.statusHistory ?? [];
+  const type = getAppointmentType(appointment);
+  const duration = getAppointmentDuration(appointment);
+  const endTime = getEndTime(appointment.time, duration);
 
   return (
     <div>
@@ -64,11 +78,20 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
           <span className={`badge badge-${appointment.status}`}>{label(appointment.status)}</span>
         </dd>
 
+        <dt>Tipo</dt>
+        <dd>
+          <span className={`badge badge-type-${type}`}>
+            {TYPE_LABELS[type]} ({duration} min)
+          </span>
+        </dd>
+
         <dt>Data</dt>
         <dd>{formatDate(appointment.date)}</dd>
 
-        <dt>Hora</dt>
-        <dd>{appointment.time}</dd>
+        <dt>Horário</dt>
+        <dd>
+          {appointment.time} – {endTime}
+        </dd>
 
         <dt>Paciente</dt>
         <dd>{appointment.patient.name}</dd>
@@ -131,7 +154,9 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
         <ul className="history">
           {history.map((entry, index) => (
             <li key={index}>
-              {entry.from ? `${label(entry.from)} → ${label(entry.to)}` : `Criada como ${label(entry.to)}`}
+              {entry.from
+                ? `${label(entry.from)} → ${label(entry.to)}`
+                : `Criada como ${label(entry.to)}`}
               <small>
                 {entry.byUserName || 'Usuário não identificado'} em {formatTimestamp(entry.at)}
               </small>
@@ -139,6 +164,7 @@ export default function AppointmentDetails({ appointment, loading, error, onClos
           ))}
         </ul>
       )}
+
       <div className="form-actions" style={{ marginTop: 20 }}>
         <button type="button" className="btn btn-secondary" onClick={onClose}>
           Fechar

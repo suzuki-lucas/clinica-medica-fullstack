@@ -1,9 +1,19 @@
 const { AppError } = require('../errors/AppError');
 
 const { STATUSES } = require('./appointmentStatus');
+
 const NOTES_MAX_LENGTH = 500;
 
-const CREATE_ALLOWED_FIELDS = new Set(['patientId', 'doctorId', 'date', 'time', 'notes']);
+const APPOINTMENT_TYPES = {
+  consultation: { label: 'Consulta', durationMinutes: 30 },
+  return: { label: 'Retorno', durationMinutes: 10 },
+};
+const DEFAULT_APPOINTMENT_TYPE = 'consultation';
+
+const BUSINESS_OPEN_TIME = '07:00';
+const BUSINESS_CLOSE_TIME = '18:00';
+
+const CREATE_ALLOWED_FIELDS = new Set(['patientId', 'doctorId', 'date', 'time', 'type', 'notes']);
 
 const ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -17,6 +27,14 @@ function getClinicTimeZone() {
   return process.env.CLINIC_TIMEZONE || 'America/Sao_Paulo';
 }
 
+function getAppointmentDuration(type = DEFAULT_APPOINTMENT_TYPE) {
+  return APPOINTMENT_TYPES[type]?.durationMinutes ?? APPOINTMENT_TYPES[DEFAULT_APPOINTMENT_TYPE].durationMinutes;
+}
+
+function computeEndsAt(startsAt, durationMinutes) {
+  return new Date(startsAt.getTime() + durationMinutes * 60 * 1000);
+}
+
 // ---------------------------------------------------------------------------
 // Data e hora no fuso da clínica (sem biblioteca externa)
 // ---------------------------------------------------------------------------
@@ -26,6 +44,31 @@ function isValidDate(value) {
   const date = new Date(`${value}T00:00:00Z`);
   // confere se a data existe de verdade (ex.: 2026-02-31 não existe)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+// 0 = domingo, 1 = segunda, ..., 5 = sexta, 6 = sábado
+function isWeekday(date) {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day >= 1 && day <= 5;
+}
+
+function assertBusinessHours(date, time) {
+  if (!isWeekday(date)) {
+    throw new AppError(
+      400,
+      'OUT_OF_BUSINESS_HOURS',
+      'Agendamentos são permitidos apenas de segunda a sexta-feira.',
+      { field: 'date' },
+    );
+  }
+  if (time < BUSINESS_OPEN_TIME || time > BUSINESS_CLOSE_TIME) {
+    throw new AppError(
+      400,
+      'OUT_OF_BUSINESS_HOURS',
+      `O horário de agendamento deve ser entre ${BUSINESS_OPEN_TIME} e ${BUSINESS_CLOSE_TIME}.`,
+      { field: 'time' },
+    );
+  }
 }
 
 // diferença (em ms) entre o horário local do fuso e o UTC, naquele instante
@@ -80,6 +123,15 @@ function addDays(date, days) {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
+function formatTimeFromDate(date, timeZone = getClinicTimeZone()) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+}
+
 // ---------------------------------------------------------------------------
 // Normalizadores de campos
 // ---------------------------------------------------------------------------
@@ -107,6 +159,23 @@ function normalizeDate(value) {
 function normalizeTime(value) {
   if (typeof value !== 'string' || !TIME_REGEX.test(value.trim())) {
     throw validationError('time deve estar no formato HH:mm (24 horas).', 'time');
+  }
+  return value.trim();
+}
+
+function normalizeType(value, { required = false } = {}) {
+  if (value === undefined || value === null || value === '') {
+    if (required) {
+      throw validationError('O campo type é obrigatório.', 'type');
+    }
+    return DEFAULT_APPOINTMENT_TYPE;
+  }
+
+  if (typeof value !== 'string' || !Object.prototype.hasOwnProperty.call(APPOINTMENT_TYPES, value.trim())) {
+    throw validationError(
+      `type deve ser: ${Object.keys(APPOINTMENT_TYPES).join(' ou ')}.`,
+      'type',
+    );
   }
   return value.trim();
 }
@@ -145,7 +214,10 @@ function normalizeAppointmentCreateInput(data, now = new Date()) {
   const doctorId = normalizeId(data.doctorId, 'doctorId');
   const date = normalizeDate(data.date);
   const time = normalizeTime(data.time);
+  const type = normalizeType(data.type);
   const notes = normalizeNotes(data.notes);
+
+  assertBusinessHours(date, time);
 
   const startsAt = clinicLocalToUtc(date, time);
   if (startsAt.getTime() <= now.getTime()) {
@@ -156,7 +228,10 @@ function normalizeAppointmentCreateInput(data, now = new Date()) {
     );
   }
 
-  return { patientId, doctorId, date, time, notes, startsAt };
+  const durationMinutes = getAppointmentDuration(type);
+  const endsAt = computeEndsAt(startsAt, durationMinutes);
+
+  return { patientId, doctorId, date, time, type, durationMinutes, startsAt, endsAt, notes };
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +268,9 @@ function normalizeAppointmentUpdateInput(data) {
   if (Object.prototype.hasOwnProperty.call(data, 'time')) {
     changes.time = normalizeTime(data.time);
   }
+  if (Object.prototype.hasOwnProperty.call(data, 'type')) {
+    changes.type = normalizeType(data.type, { required: true });
+  }
   if (Object.prototype.hasOwnProperty.call(data, 'notes')) {
     changes.notes = normalizeNotes(data.notes);
   }
@@ -228,6 +306,7 @@ function parseListFilters(query = {}) {
   const fromDate = optionalFilter(query, 'from');
   const toDate = optionalFilter(query, 'to');
   const status = optionalFilter(query, 'status');
+  const type = optionalFilter(query, 'type');
   const doctorIdRaw = optionalFilter(query, 'doctorId');
   const patientIdRaw = optionalFilter(query, 'patientId');
 
@@ -252,12 +331,21 @@ function parseListFilters(query = {}) {
       { field: 'status' },
     );
   }
+  if (type !== undefined && !Object.prototype.hasOwnProperty.call(APPOINTMENT_TYPES, type)) {
+    throw new AppError(
+      400,
+      'INVALID_FILTER',
+      `type deve ser: ${Object.keys(APPOINTMENT_TYPES).join(' ou ')}.`,
+      { field: 'type' },
+    );
+  }
 
   return {
     // from = início do dia; to = início do dia seguinte (limite exclusivo, então o dia "to" entra inteiro)
     from: fromDate ? clinicLocalToUtc(fromDate, '00:00') : undefined,
     to: toDate ? clinicLocalToUtc(addDays(toDate, 1), '00:00') : undefined,
     status,
+    type,
     doctorId: doctorIdRaw ? normalizeId(doctorIdRaw, 'doctorId') : undefined,
     patientId: patientIdRaw ? normalizeId(patientIdRaw, 'patientId') : undefined,
     limit,
@@ -267,10 +355,19 @@ function parseListFilters(query = {}) {
 module.exports = {
   STATUSES,
   NOTES_MAX_LENGTH,
+  APPOINTMENT_TYPES,
+  DEFAULT_APPOINTMENT_TYPE,
+  BUSINESS_OPEN_TIME,
+  BUSINESS_CLOSE_TIME,
   getClinicTimeZone,
+  getAppointmentDuration,
+  computeEndsAt,
   isValidDate,
+  isWeekday,
+  assertBusinessHours,
   clinicLocalToUtc,
   addDays,
+  formatTimeFromDate,
   normalizeId,
   normalizeAppointmentCreateInput,
   normalizeAppointmentUpdateInput,

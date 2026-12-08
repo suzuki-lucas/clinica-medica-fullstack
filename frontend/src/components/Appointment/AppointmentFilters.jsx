@@ -1,5 +1,5 @@
 import LookupSelect from './LookupSelect';
-import { STATUS_LABELS } from './appointmentUtils';
+import { APPOINTMENT_TYPES, STATUS_LABELS } from './appointmentUtils';
 import DateInput from '../shared/DateInput';
 
 export default function AppointmentFilters({
@@ -11,8 +11,10 @@ export default function AppointmentFilters({
   fetchDoctors,
   busy,
   hideLookups,
+  hideDateRange = false,
 }) {
-  const periodInvalid = Boolean(value.from && value.to && value.from > value.to);
+  const periodInvalid =
+    !hideDateRange && Boolean(value.from && value.to && value.from > value.to);
 
   function setField(name, fieldValue) {
     onChange({ ...value, [name]: fieldValue });
@@ -26,24 +28,44 @@ export default function AppointmentFilters({
   return (
     <form className="filters" onSubmit={handleSubmit} aria-label="Filtros de consultas">
       <div className="filters-grid">
-        <div className="field">
-          <label htmlFor="filter-from">De</label>
+        {!hideDateRange && (
+          <>
+            <div className="field">
+              <label htmlFor="filter-from">De</label>
               <DateInput
-            id="filter-from"
-            value={value.from}
-            onChange={(v) => setField('from', v)}
-            className={periodInvalid ? 'invalid' : ''}
-          />
-        </div>
+                id="filter-from"
+                value={value.from}
+                onChange={(v) => setField('from', v)}
+                className={periodInvalid ? 'invalid' : ''}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="filter-to">Até</label>
+              <DateInput
+                id="filter-to"
+                value={value.to}
+                onChange={(v) => setField('to', v)}
+                className={periodInvalid ? 'invalid' : ''}
+              />
+            </div>
+          </>
+        )}
 
         <div className="field">
-          <label htmlFor="filter-to">Até</label>
-              <DateInput
-            id="filter-to"
-            value={value.to}
-            onChange={(v) => setField('to', v)}
-            className={periodInvalid ? 'invalid' : ''}
-          />
+          <label htmlFor="filter-type">Tipo</label>
+          <select
+            id="filter-type"
+            value={value.type ?? ''}
+            onChange={(e) => setField('type', e.target.value)}
+          >
+            <option value="">Todos</option>
+            {Object.entries(APPOINTMENT_TYPES).map(([key, info]) => (
+              <option key={key} value={key}>
+                {info.label} ({info.durationMinutes} min)
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
