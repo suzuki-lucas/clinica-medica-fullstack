@@ -4,6 +4,7 @@ export default function LookupSelect({
   id,
   label,
   value,
+  initialLabel = '',
   onChange,
   fetchOptions,
   emptyLabel,
@@ -12,17 +13,59 @@ export default function LookupSelect({
   error,
   refreshKey,
 }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => (value ? initialLabel : ''));
   const [options, setOptions] = useState([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(-1);
   const requestId = useRef(0);
   const timer = useRef(null);
+  const initialValueRef = useRef(value);
+  const lastChosenRef = useRef({
+    value: value && initialLabel ? value : '',
+    label: value && initialLabel ? initialLabel : '',
+  });
+  const clearingFromInputRef = useRef(false);
 
   useEffect(() => {
-    if (!value) setText('');
-  }, [value, refreshKey]);
+    if (!value) {
+      if (clearingFromInputRef.current) {
+        clearingFromInputRef.current = false;
+        return;
+      }
+      setText('');
+      lastChosenRef.current = { value: '', label: '' };
+      return;
+    }
+
+    if (lastChosenRef.current.value === value && lastChosenRef.current.label) {
+      setText(lastChosenRef.current.label);
+      return;
+    }
+
+    if (initialLabel && value === initialValueRef.current) {
+      lastChosenRef.current = { value, label: initialLabel };
+      setText(initialLabel);
+      return;
+    }
+
+    // Fallback: quando recebe um value inicial sem initialLabel (ex.: encaixe rápido com filtro de médico)
+    let activeRequest = true;
+    fetchOptions('')
+      .then((result) => {
+        if (!activeRequest) return;
+        const match = result.find((option) => option.value === value);
+        if (match) {
+          lastChosenRef.current = { value, label: match.label };
+          setText(match.label);
+        }
+      })
+      .catch(() => { });
+
+    return () => {
+      activeRequest = false;
+    };
+  }, [value, initialLabel, refreshKey, fetchOptions]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -49,22 +92,29 @@ export default function LookupSelect({
     const next = e.target.value;
     setText(next);
     setOpen(true);
-    if (value) onChange(''); // mudou o texto: a escolha anterior deixa de valer
+    if (value) {
+      clearingFromInputRef.current = true;
+      lastChosenRef.current = { value: '', label: '' };
+      onChange(''); // mudou o texto: a escolha anterior deixa de valer
+    }
     search(next);
   }
 
   function handleFocus() {
     setOpen(true);
-    search(text);
+    // Se já há um item selecionado, lista opções gerais para facilitar a troca
+    search(value ? '' : text);
   }
 
   function choose(option) {
+    lastChosenRef.current = { value: option.value, label: option.label };
     onChange(option.value);
     setText(option.label);
     setOpen(false);
   }
 
   function clear() {
+    lastChosenRef.current = { value: '', label: '' };
     setText('');
     setOptions([]);
     onChange('');

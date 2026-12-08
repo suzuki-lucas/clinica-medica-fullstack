@@ -2,24 +2,75 @@ const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const { db } = require('../config/firebase');
 const { AppError } = require('../errors/AppError');
 const { RELEASE_SLOT, EDITABLE_STATUSES } = require('../utils/appointmentStatus');
-const { clinicLocalToUtc } = require('../utils/appointment');
+const {
+  DEFAULT_APPOINTMENT_TYPE,
+  getAppointmentDuration,
+  computeEndsAt,
+  assertBusinessHours,
+  clinicLocalToUtc,
+  formatTimeFromDate,
+} = require('../utils/appointment');
 
-// Chave determinística do slot: um médico não pode ter dois slots no mesmo instante.
-// O doctorId é validado (letras, números, _ e -) antes de chegar aqui.
-function buildSlotKey(doctorId, startsAt) {
-  return `slot_${doctorId}_${startsAt.getTime()}`;
+// Travas determinísticas por médico/dia e por paciente/dia para serializar agendamentos concorrentes.
+function buildDoctorDayLockKey(doctorId, date) {
+  return `lock_${doctorId}_${date}`;
+}
+
+function buildPatientDayLockKey(patientId, date) {
+  return `patient_lock_${patientId}_${date}`;
+}
+
+function getStoredInterval(data) {
+  const type = data.type ?? DEFAULT_APPOINTMENT_TYPE;
+  const durationMinutes = data.durationMinutes ?? getAppointmentDuration(type);
+  const startsAt = data.startsAt?.toDate() ?? null;
+  const endsAt = data.endsAt?.toDate() ?? (startsAt ? computeEndsAt(startsAt, durationMinutes) : null);
+  return { type, durationMinutes, startsAt, endsAt };
+}
+
+function findOverlappingAppointment(docs, startsAt, endsAt, ignoreId = null) {
+  const newStartMs = startsAt.getTime();
+  const newEndMs = endsAt.getTime();
+
+  for (const doc of docs) {
+    if (ignoreId && doc.id === ignoreId) continue;
+
+    const data = doc.data();
+    if (RELEASE_SLOT.includes(data.status)) continue;
+
+    const existing = getStoredInterval(data);
+    if (!existing.startsAt || !existing.endsAt) continue;
+
+    const existStartMs = existing.startsAt.getTime();
+    const existEndMs = existing.endsAt.getTime();
+
+    if (newStartMs < existEndMs && newEndMs > existStartMs) {
+      return {
+        id: doc.id,
+        time: data.time,
+        endTime: formatTimeFromDate(existing.endsAt),
+      };
+    }
+  }
+
+  return null;
 }
 
 function toAppointment(snapshot) {
   if (!snapshot.exists) return null;
   const data = snapshot.data();
+  const { type, durationMinutes, startsAt, endsAt } = getStoredInterval(data);
+
   return {
     id: snapshot.id,
     patientId: data.patientId,
     doctorId: data.doctorId,
     date: data.date,
     time: data.time,
-    startsAt: data.startsAt?.toDate().toISOString() ?? null,
+    type,
+    durationMinutes,
+    startsAt: startsAt?.toISOString() ?? null,
+    endsAt: endsAt?.toISOString() ?? null,
     status: data.status,
     notes: data.notes ?? null,
     scheduledByUserId: data.scheduledByUserId ?? null,
@@ -41,7 +92,7 @@ function toAppointment(snapshot) {
 class AppointmentRepository {
   constructor() {
     this.appointments = db.collection('appointments');
-    this.slots = db.collection('appointmentSlots');
+    this.dayLocks = db.collection('appointmentDayLocks');
     this.patients = db.collection('patients');
     this.doctors = db.collection('doctors');
   }
@@ -51,11 +102,11 @@ class AppointmentRepository {
     return toAppointment(snapshot);
   }
 
-    async findAll({ from, to, status, doctorId, patientId, limit }) {
+  async findAll({ from, to, status, type, doctorId, patientId, limit }) {
     const hasEqualityFilter = Boolean(status || doctorId || patientId);
 
-    // Só período: intervalo + ordenação no mesmo campo, não precisa de índice composto
-    if (!hasEqualityFilter) {
+    // Só período (sem filtros de igualdade): intervalo + ordenação no mesmo campo, sem índice composto
+    if (!hasEqualityFilter && !type) {
       let query = this.appointments;
       if (from) query = query.where('startsAt', '>=', Timestamp.fromDate(from));
       if (to) query = query.where('startsAt', '<', Timestamp.fromDate(to));
@@ -64,8 +115,7 @@ class AppointmentRepository {
       return snapshot.docs.map(toAppointment);
     }
 
-    // Com paciente/médico/status: o Firestore filtra só por igualdade (sem índice composto)
-    // e o período, a ordenação e o limite são aplicados aqui
+    // Com filtros: consulta por igualdade e aplica os demais filtros em memória
     let query = this.appointments;
     if (status) query = query.where('status', '==', status);
     if (doctorId) query = query.where('doctorId', '==', doctorId);
@@ -78,6 +128,7 @@ class AppointmentRepository {
     return snapshot.docs
       .map(toAppointment)
       .filter((appointment) => {
+        if (type && appointment.type !== type) return false;
         const startsAtMs = Date.parse(appointment.startsAt);
         if (fromMs !== null && startsAtMs < fromMs) return false;
         if (toMs !== null && startsAtMs >= toMs) return false;
@@ -124,19 +175,31 @@ class AppointmentRepository {
     return map;
   }
 
-  // Cria a consulta e reserva o slot do médico na MESMA transação.
-  // Se duas requisições tentarem o mesmo médico/horário ao mesmo tempo, só uma passa.
+  // Cria a consulta validando sobreposição de intervalo [startsAt, endsAt)
+  // tanto para o médico quanto para o paciente na mesma transação.
   async create(data) {
     const appointmentRef = this.appointments.doc();
     const patientRef = this.patients.doc(data.patientId);
     const doctorRef = this.doctors.doc(data.doctorId);
-    const slotRef = this.slots.doc(buildSlotKey(data.doctorId, data.startsAt));
+
+    const doctorDayLockRef = this.dayLocks.doc(buildDoctorDayLockKey(data.doctorId, data.date));
+    const patientDayLockRef = this.dayLocks.doc(buildPatientDayLockKey(data.patientId, data.date));
+
+    const doctorDayQuery = this.appointments
+      .where('doctorId', '==', data.doctorId)
+      .where('date', '==', data.date);
+    const patientDayQuery = this.appointments
+      .where('patientId', '==', data.patientId)
+      .where('date', '==', data.date);
 
     await db.runTransaction(async (transaction) => {
       // Todas as leituras antes de qualquer escrita
       const patientSnapshot = await transaction.get(patientRef);
       const doctorSnapshot = await transaction.get(doctorRef);
-      const slotSnapshot = await transaction.get(slotRef);
+      await transaction.get(doctorDayLockRef);
+      await transaction.get(patientDayLockRef);
+      const doctorDaySnapshot = await transaction.get(doctorDayQuery);
+      const patientDaySnapshot = await transaction.get(patientDayQuery);
 
       if (!patientSnapshot.exists) {
         throw new AppError(404, 'PATIENT_NOT_FOUND', 'Paciente não encontrado.');
@@ -146,27 +209,48 @@ class AppointmentRepository {
         throw new AppError(404, 'DOCTOR_NOT_FOUND', 'Médico não encontrado.');
       }
 
-      if (slotSnapshot.exists) {
+      const doctorConflict = findOverlappingAppointment(
+        doctorDaySnapshot.docs,
+        data.startsAt,
+        data.endsAt,
+      );
+      if (doctorConflict) {
         throw new AppError(
           409,
           'APPOINTMENT_SLOT_TAKEN',
-          'O médico já possui uma consulta agendada neste horário.',
+          `O médico já possui um atendimento conflitante das ${doctorConflict.time} às ${doctorConflict.endTime}.`,
+        );
+      }
+
+      const patientConflict = findOverlappingAppointment(
+        patientDaySnapshot.docs,
+        data.startsAt,
+        data.endsAt,
+      );
+      if (patientConflict) {
+        throw new AppError(
+          409,
+          'PATIENT_SLOT_TAKEN',
+          `O paciente já possui um atendimento conflitante das ${patientConflict.time} às ${patientConflict.endTime}.`,
         );
       }
 
       const now = FieldValue.serverTimestamp();
       const startsAt = Timestamp.fromDate(data.startsAt);
+      const endsAt = Timestamp.fromDate(data.endsAt);
 
       transaction.create(appointmentRef, {
         patientId: data.patientId,
         doctorId: data.doctorId,
         date: data.date,
         time: data.time,
+        type: data.type,
+        durationMinutes: data.durationMinutes,
         startsAt,
+        endsAt,
         status: 'scheduled',
         notes: data.notes,
         scheduledByUserId: data.scheduledByUserId,
-        scheduledByUserName: data.scheduledByUserName ?? null,
         scheduledByUserName: data.scheduledByUserName ?? null,
         statusHistory: [
           {
@@ -181,19 +265,24 @@ class AppointmentRepository {
         updatedAt: now,
       });
 
-      transaction.create(slotRef, {
-        doctorId: data.doctorId,
-        startsAt,
-        appointmentId: appointmentRef.id,
-        createdAt: now,
-      });
+      transaction.set(
+        doctorDayLockRef,
+        { doctorId: data.doctorId, date: data.date, updatedAt: now },
+        { merge: true },
+      );
+
+      transaction.set(
+        patientDayLockRef,
+        { patientId: data.patientId, date: data.date, updatedAt: now },
+        { merge: true },
+      );
     });
 
-        return this.findById(appointmentRef.id);
+    return this.findById(appointmentRef.id);
   }
 
-  // Troca o status numa transação: confere a regra, grava o histórico
-  // e libera o horário do médico se foi cancelada ou faltou.
+  // Troca o status numa transação: confere a regra e grava o histórico.
+  // Cancelamentos e faltas liberam o intervalo automaticamente (status entra em RELEASE_SLOT).
   async changeStatus(id, { to, user, validate }) {
     const ref = this.appointments.doc(id);
 
@@ -208,7 +297,6 @@ class AppointmentRepository {
 
       validate({ status: current.status, doctorId: current.doctorId, startsAt });
 
-      // serverTimestamp não funciona dentro de array, por isso Timestamp.now()
       const entry = {
         from: current.status,
         to,
@@ -229,17 +317,13 @@ class AppointmentRepository {
       }
 
       transaction.update(ref, changes);
-
-      if (RELEASE_SLOT.includes(to)) {
-        transaction.delete(this.slots.doc(buildSlotKey(current.doctorId, startsAt)));
-      }
     });
 
     return this.findById(id);
   }
 
   // Edita/remarca uma consulta numa transação: valida status editável,
-  // confere paciente/médico se mudaram e troca o slot atomicamente quando médico/horário mudam.
+  // horário comercial, paciente/médico e conflito de intervalo para médico e paciente.
   async update(id, changes, now = new Date()) {
     const appointmentRef = this.appointments.doc(id);
 
@@ -258,27 +342,40 @@ class AppointmentRepository {
         );
       }
 
+      const currentInterval = getStoredInterval(current);
       const nextPatientId = changes.patientId ?? current.patientId;
       const nextDoctorId = changes.doctorId ?? current.doctorId;
       const nextDate = changes.date ?? current.date;
       const nextTime = changes.time ?? current.time;
+      const nextType = changes.type ?? currentInterval.type;
+      const nextDurationMinutes = getAppointmentDuration(nextType);
 
       const scheduleChanged = nextDate !== current.date || nextTime !== current.time;
-      const currentStartsAt = current.startsAt.toDate();
-      const nextStartsAt = scheduleChanged ? clinicLocalToUtc(nextDate, nextTime) : currentStartsAt;
+      const typeChanged = nextType !== currentInterval.type;
+      const doctorChanged = nextDoctorId !== current.doctorId;
+      const patientChanged = nextPatientId !== current.patientId;
 
-      if (scheduleChanged && nextStartsAt.getTime() <= now.getTime()) {
-        throw new AppError(
-          400,
-          'APPOINTMENT_IN_THE_PAST',
-          'Não é possível remarcar uma consulta para o passado.',
-        );
+      const doctorIntervalChanged = scheduleChanged || typeChanged || doctorChanged;
+      const patientIntervalChanged = scheduleChanged || typeChanged || patientChanged;
+
+      const nextStartsAt = scheduleChanged
+        ? clinicLocalToUtc(nextDate, nextTime)
+        : currentInterval.startsAt;
+      const nextEndsAt = computeEndsAt(nextStartsAt, nextDurationMinutes);
+
+      if (scheduleChanged) {
+        assertBusinessHours(nextDate, nextTime);
+
+        if (nextStartsAt.getTime() <= now.getTime()) {
+          throw new AppError(
+            400,
+            'APPOINTMENT_IN_THE_PAST',
+            'Não é possível remarcar uma consulta para o passado.',
+          );
+        }
       }
 
       // Todas as leituras antes de qualquer escrita
-      const patientChanged = nextPatientId !== current.patientId;
-      const doctorChanged = nextDoctorId !== current.doctorId;
-
       const patientSnapshot = patientChanged
         ? await transaction.get(this.patients.doc(nextPatientId))
         : null;
@@ -286,13 +383,33 @@ class AppointmentRepository {
         ? await transaction.get(this.doctors.doc(nextDoctorId))
         : null;
 
-      const oldSlotKey = buildSlotKey(current.doctorId, currentStartsAt);
-      const newSlotKey = buildSlotKey(nextDoctorId, nextStartsAt);
-      const slotChanged = oldSlotKey !== newSlotKey;
-      const oldSlotRef = this.slots.doc(oldSlotKey);
-      const newSlotRef = this.slots.doc(newSlotKey);
+      const doctorDayLockRef = doctorIntervalChanged
+        ? this.dayLocks.doc(buildDoctorDayLockKey(nextDoctorId, nextDate))
+        : null;
+      const patientDayLockRef = patientIntervalChanged
+        ? this.dayLocks.doc(buildPatientDayLockKey(nextPatientId, nextDate))
+        : null;
 
-      const newSlotSnapshot = slotChanged ? await transaction.get(newSlotRef) : null;
+      let doctorDaySnapshot = null;
+      let patientDaySnapshot = null;
+
+      if (doctorIntervalChanged) {
+        await transaction.get(doctorDayLockRef);
+        doctorDaySnapshot = await transaction.get(
+          this.appointments
+            .where('doctorId', '==', nextDoctorId)
+            .where('date', '==', nextDate),
+        );
+      }
+
+      if (patientIntervalChanged) {
+        await transaction.get(patientDayLockRef);
+        patientDaySnapshot = await transaction.get(
+          this.appointments
+            .where('patientId', '==', nextPatientId)
+            .where('date', '==', nextDate),
+        );
+      }
 
       if (patientChanged && !patientSnapshot.exists) {
         throw new AppError(404, 'PATIENT_NOT_FOUND', 'Paciente não encontrado.');
@@ -300,12 +417,37 @@ class AppointmentRepository {
       if (doctorChanged && !doctorSnapshot.exists) {
         throw new AppError(404, 'DOCTOR_NOT_FOUND', 'Médico não encontrado.');
       }
-      if (slotChanged && newSlotSnapshot.exists) {
-        throw new AppError(
-          409,
-          'APPOINTMENT_SLOT_TAKEN',
-          'O médico já possui uma consulta agendada neste horário.',
+
+      if (doctorIntervalChanged) {
+        const doctorConflict = findOverlappingAppointment(
+          doctorDaySnapshot.docs,
+          nextStartsAt,
+          nextEndsAt,
+          id,
         );
+        if (doctorConflict) {
+          throw new AppError(
+            409,
+            'APPOINTMENT_SLOT_TAKEN',
+            `O médico já possui um atendimento conflitante das ${doctorConflict.time} às ${doctorConflict.endTime}.`,
+          );
+        }
+      }
+
+      if (patientIntervalChanged) {
+        const patientConflict = findOverlappingAppointment(
+          patientDaySnapshot.docs,
+          nextStartsAt,
+          nextEndsAt,
+          id,
+        );
+        if (patientConflict) {
+          throw new AppError(
+            409,
+            'PATIENT_SLOT_TAKEN',
+            `O paciente já possui um atendimento conflitante das ${patientConflict.time} às ${patientConflict.endTime}.`,
+          );
+        }
       }
 
       const serverNow = FieldValue.serverTimestamp();
@@ -313,20 +455,29 @@ class AppointmentRepository {
         ...changes,
         updatedAt: serverNow,
       };
-      if (scheduleChanged) {
+      if (scheduleChanged || typeChanged) {
+        updateData.type = nextType;
+        updateData.durationMinutes = nextDurationMinutes;
         updateData.startsAt = Timestamp.fromDate(nextStartsAt);
+        updateData.endsAt = Timestamp.fromDate(nextEndsAt);
       }
 
       transaction.update(appointmentRef, updateData);
 
-      if (slotChanged) {
-        transaction.create(newSlotRef, {
-          doctorId: nextDoctorId,
-          startsAt: Timestamp.fromDate(nextStartsAt),
-          appointmentId: id,
-          createdAt: serverNow,
-        });
-        transaction.delete(oldSlotRef);
+      if (doctorDayLockRef) {
+        transaction.set(
+          doctorDayLockRef,
+          { doctorId: nextDoctorId, date: nextDate, updatedAt: serverNow },
+          { merge: true },
+        );
+      }
+
+      if (patientDayLockRef) {
+        transaction.set(
+          patientDayLockRef,
+          { patientId: nextPatientId, date: nextDate, updatedAt: serverNow },
+          { merge: true },
+        );
       }
     });
 
@@ -335,5 +486,3 @@ class AppointmentRepository {
 }
 
 module.exports = { AppointmentRepository };
-
-
