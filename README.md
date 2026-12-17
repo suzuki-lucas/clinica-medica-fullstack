@@ -23,16 +23,16 @@ O backend segue uma **arquitetura em camadas** estrita em Node.js + Express, sep
 
 ```mermaid
 flowchart LR
-    U[Usuário interno] --> FE[React + Vite / Axios]
-    FE --> FA[Firebase Auth]
+    U["Usuário interno"] --> FE["React + Vite / Axios"]
+    FE --> FA["Firebase Auth"]
     FA -->|ID Token| FE
-    FE -->|Bearer Token| RT[Express Routes]
-    RT --> AM[Auth & Authorize Middlewares]
-    AM --> CT[Controllers]
-    CT --> SV[Services / Regras de Negócio]
-    SV --> RP[Repositories]
-    RP --> FS[(Cloud Firestore)]
-    SV --> EH[AppError / Error Middleware]
+    FE -->|Bearer Token| RT["Express Routes"]
+    RT --> AM["Auth & Authorize Middlewares"]
+    AM --> CT["Controllers"]
+    CT --> SV["Services / Regras de Negócio"]
+    SV --> RP["Repositories"]
+    RP --> FS[("Cloud Firestore")]
+    SV --> EH["AppError / Error Middleware"]
     EH --> FE
 ```
 
@@ -101,10 +101,17 @@ Por se tratar de um projeto colaborativo, abaixo estão as entregas que desenvol
 
 ## Capturas de Tela
 
-> *Adicione aqui 2 ou 3 capturas de tela da aplicação (ex.: Dashboard, Tela de Cadastros e Agenda de Consultas).*
+### Dashboard
+![Dashboard](docs/images/dashboard.png)
 
-![Dashboard](docs/screenshot-dashboard.png)
-![Agenda de Consultas](docs/screenshot-appointments.png)
+### Telas do Sistema
+| Agenda e Consultas | Gestão de Médicos |
+| :---: | :---: |
+| ![Consultas](docs/images/appointments.png) | ![Médicos](docs/images/doctors.png) |
+
+| Gestão de Pacientes | Gestão de Especialidades |
+| :---: | :---: |
+| ![Pacientes](docs/images/patients.png) | ![Especialidades](docs/images/specialties.png) |
 
 ---
 
@@ -165,7 +172,3 @@ TEST_AUTH_TOKEN="SEU_ID_TOKEN" node --test tests/integration/doctors.test.js
 ## Equipe e Créditos
 
 Projeto desenvolvido em equipe na **Beets Jr**.
-
-* **Seu Nome** — [GitHub](https://github.com/SEU-USUARIO)
-* **Colega 1** — [GitHub](https://github.com/USUARIO-1)
-* **Colega 2** — [GitHub](https://github.com/USUARIO-2)
